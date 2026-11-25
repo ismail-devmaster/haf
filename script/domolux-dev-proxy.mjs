@@ -14,16 +14,44 @@
  */
 import { Buffer } from "node:buffer";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import os from "node:os";
+import path from "node:path";
 import process from "node:process";
-import { URL, urlToHttpOptions } from "node:url";
+import { URL, fileURLToPath, urlToHttpOptions } from "node:url";
+
+const currentFilename = fileURLToPath(import.meta.url);
+const currentDirname = path.dirname(currentFilename);
+const REPO_ROOT = path.resolve(currentDirname, "..");
+const DOMOLUX_FRONTEND_DIR = path.resolve(
+  REPO_ROOT,
+  "custom_components/domolux_roles/frontend"
+);
+const DOMOLUX_BUILD_DIR = path.resolve(REPO_ROOT, "build/domolux_roles");
 
 const DOMOLUX_ASSET_PATH = "/api/domolux_roles/frontend";
 const UPSTREAM_TIMEOUT_MS = 60_000;
 const STATIC_READY_TIMEOUT_MS = 15_000;
+
+const MIME_MAP = {
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+};
 
 const HOP_BY_HOP_HEADERS = new Set([
   "connection",
@@ -253,15 +281,76 @@ function sendError(response, statusCode, message) {
   response.end(body);
 }
 
-function forwardResponse(upstreamResponse, response) {
-  response.writeHead(
-    upstreamResponse.statusCode ?? 502,
-    buildForwardHeaders(upstreamResponse.headers)
-  );
+function forwardResponse(
+  upstreamResponse,
+  response,
+  addCors = false,
+  origin = "*"
+) {
+  const headers = buildForwardHeaders(upstreamResponse.headers);
+  if (addCors) {
+    headers["access-control-allow-origin"] = origin || "*";
+    headers["access-control-allow-credentials"] = "true";
+  }
+  response.writeHead(upstreamResponse.statusCode ?? 502, headers);
   upstreamResponse.pipe(response);
 }
 
-function proxyToUpstream(request, response, pathname, search, upstream) {
+function serveLocalFile(response, filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_MAP[ext] || "application/octet-stream";
+
+    response.writeHead(200, {
+      "Content-Type": contentType,
+      "Content-Length": stat.size,
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      "Access-Control-Allow-Origin": "*",
+    });
+    fs.createReadStream(filePath).pipe(response);
+  } catch (err) {
+    sendError(response, 500, `Failed to read local file: ${err.message}`);
+  }
+}
+
+function isAssetPath(pathname) {
+  const ext = path.extname(pathname).toLowerCase();
+  if (
+    [
+      ".js",
+      ".mjs",
+      ".map",
+      ".css",
+      ".png",
+      ".jpg",
+      ".jpeg",
+      ".svg",
+      ".ico",
+      ".woff",
+      ".woff2",
+      ".json",
+      ".webp",
+      ".gif",
+    ].includes(ext)
+  ) {
+    return true;
+  }
+  return (
+    pathname.startsWith("/static/") ||
+    pathname.startsWith("/frontend_latest/") ||
+    pathname.startsWith("/api/")
+  );
+}
+
+function proxyToUpstream(
+  request,
+  response,
+  pathname,
+  search,
+  upstream,
+  addCors = false
+) {
   const target = new URL(upstream.href);
   const basePath = target.pathname.replace(/\/+$/, "");
   target.pathname = `${basePath}${pathname}` || "/";
@@ -286,7 +375,12 @@ function proxyToUpstream(request, response, pathname, search, upstream) {
           upstreamRequest.destroy();
         }
       });
-      forwardResponse(upstreamResponse, response);
+      forwardResponse(
+        upstreamResponse,
+        response,
+        addCors,
+        request.headers.origin
+      );
     }
   );
 
@@ -321,6 +415,41 @@ function proxyToStatic(request, response, pathname, search, staticPort) {
       headers: buildForwardHeaders(request.headers),
     },
     (staticResponse) => {
+      const contentType = staticResponse.headers["content-type"] || "";
+      if (isAssetPath(pathname) && contentType.includes("text/html")) {
+        // `serve --single` did not find the asset on disk and returned index.html.
+        // Check local fallbacks (public/static, custom_components branding, etc.)
+        const relative = pathname.replace(/^\/+/, "");
+        const fallbacks = [
+          path.resolve(REPO_ROOT, "public", relative),
+          path.resolve(
+            REPO_ROOT,
+            "public/static",
+            relative.replace(/^static\//, "")
+          ),
+          path.resolve(DOMOLUX_FRONTEND_DIR, path.basename(relative)),
+        ];
+
+        let found = null;
+        for (const candidate of fallbacks) {
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+            found = candidate;
+            break;
+          }
+        }
+
+        if (found) {
+          staticResponse.destroy();
+          serveLocalFile(response, found);
+          return;
+        }
+
+        // Do not return index.html for missing JavaScript or asset resources
+        staticResponse.destroy();
+        sendError(response, 404, `Asset not found: ${pathname}`);
+        return;
+      }
+
       staticResponse.on("error", (error) => {
         logError(`Error reading static response for ${pathname}`, error);
         response.destroy();
@@ -363,15 +492,67 @@ function handleRequest(options, request, response) {
     return;
   }
 
+  // 1. Domolux Roles integration assets
   if (isDomoluxAssetPath(target.pathname)) {
-    if (!proxyDomoluxAssets) {
-      sendError(
+    let subPath = target.pathname
+      .slice(DOMOLUX_ASSET_PATH.length)
+      .replace(/^\/+/, "");
+    if (!subPath) {
+      subPath = "entrypoint.js";
+    }
+
+    if (subPath.includes("..") || path.isAbsolute(subPath)) {
+      sendError(response, 400, "Bad request: path traversal not allowed.");
+      return;
+    }
+
+    const candidateFrontend = path.resolve(DOMOLUX_FRONTEND_DIR, subPath);
+    const candidateBuild = path.resolve(DOMOLUX_BUILD_DIR, subPath);
+
+    let localFile = null;
+    if (
+      candidateFrontend.startsWith(DOMOLUX_FRONTEND_DIR) &&
+      fs.existsSync(candidateFrontend) &&
+      fs.statSync(candidateFrontend).isFile()
+    ) {
+      localFile = candidateFrontend;
+    } else if (
+      candidateBuild.startsWith(DOMOLUX_BUILD_DIR) &&
+      fs.existsSync(candidateBuild) &&
+      fs.statSync(candidateBuild).isFile()
+    ) {
+      localFile = candidateBuild;
+    }
+
+    if (localFile) {
+      serveLocalFile(response, localFile);
+      return;
+    }
+
+    if (proxyDomoluxAssets) {
+      proxyToUpstream(
+        request,
         response,
-        502,
-        "Domolux Roles asset proxy is disabled because the configured " +
-          "Home Assistant URL points at this development server. Start the " +
-          "dev server with -c pointing at the real Home Assistant backend."
+        target.pathname,
+        target.search,
+        options.upstream
       );
+      return;
+    }
+
+    sendError(response, 404, `Domolux asset not found: ${subPath}`);
+    return;
+  }
+
+  // 2. Web App Manifest
+  if (target.pathname === "/manifest.json") {
+    const staticManifest = path.resolve(
+      REPO_ROOT,
+      options.serveRoot,
+      "manifest.json"
+    );
+    if (fs.existsSync(staticManifest) && fs.statSync(staticManifest).isFile()) {
+      serveLocalFile(response, staticManifest);
       return;
     }
     proxyToUpstream(
@@ -379,11 +560,13 @@ function handleRequest(options, request, response) {
       response,
       target.pathname,
       target.search,
-      options.upstream
+      options.upstream,
+      true
     );
     return;
   }
 
+  // 3. Static frontend files
   proxyToStatic(
     request,
     response,

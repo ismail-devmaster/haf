@@ -1,4 +1,3 @@
-/* global process */
 // Copies the complete Domolux Roles build into the integration directory.
 //
 // The build emits a `domolux-assets.json` manifest listing every runtime asset,
@@ -81,6 +80,26 @@ export async function deployDomoluxRoles({
   const deployed = [];
   const unchanged = [];
   const missing = [];
+
+  // Ensure integration branding assets exist in frontend directory
+  const brandAssets = ["domolux.png", "domolux_dark.png", "favicon.ico"];
+  for (const asset of brandAssets) {
+    const dest = path.join(destDir, asset);
+    if (!fs.existsSync(dest)) {
+      const publicSrc = path.join(
+        paths.root_dir,
+        "public/static",
+        asset === "favicon.ico" ? "icons" : "images",
+        asset
+      );
+      const rootLogo = path.join(paths.root_dir, "logo.png");
+      if (fs.existsSync(publicSrc)) {
+        fs.copyFileSync(publicSrc, dest);
+      } else if (asset.endsWith(".png") && fs.existsSync(rootLogo)) {
+        fs.copyFileSync(rootLogo, dest);
+      }
+    }
+  }
 
   for (const asset of assets) {
     const src = path.join(sourceDir, asset);
