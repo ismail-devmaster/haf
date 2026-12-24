@@ -5,6 +5,8 @@ import type { HassBaseEl } from "./hass-base-mixin";
 
 export default <T extends Constructor<HassBaseEl>>(superClass: T) => {
   class StateDisplayMixin extends superClass {
+    private _formatFunctionsVersion = 0;
+
     protected hassConnected() {
       super.hassConnected();
       this._updateFormatFunctions();
@@ -38,15 +40,25 @@ export default <T extends Constructor<HassBaseEl>>(superClass: T) => {
         return;
       }
 
+      const version = ++this._formatFunctionsVersion;
+      const { localize, locale, config, entities, devices, areas, floors } =
+        this.hass;
       const formatFunctions = await computeFormatFunctions(
-        this.hass.localize,
-        this.hass.locale,
-        this.hass.config,
-        this.hass.entities,
-        this.hass.devices,
-        this.hass.areas,
-        this.hass.floors
+        localize,
+        locale,
+        config,
+        entities,
+        devices,
+        areas,
+        floors
       );
+
+      // Ignore stale results when a newer update was requested while this
+      // async computation was in flight.
+      if (version !== this._formatFunctionsVersion || !this.hass) {
+        return;
+      }
+
       this._updateHass(formatFunctions);
     };
   }

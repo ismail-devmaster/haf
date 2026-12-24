@@ -14,7 +14,7 @@ export const preserveUnchangedRecord = <T>(
   equal: (a: T, b: T) => boolean,
   compareOrder = false
 ): Record<string, T> => {
-  if (!previous) {
+  if (!previous || previous === next) {
     return next;
   }
 
@@ -29,7 +29,10 @@ export const preserveUnchangedRecord = <T>(
 
   for (const key of nextKeys) {
     const previousItem = previous[key];
-    if (previousItem !== undefined && equal(previousItem, next[key])) {
+    if (
+      previousItem !== undefined &&
+      (previousItem === next[key] || equal(previousItem, next[key]))
+    ) {
       next[key] = previousItem;
     } else {
       changed = true;
