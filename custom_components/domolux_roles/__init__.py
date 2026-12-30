@@ -16,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .api import async_register_websocket_commands, async_register_subscription_command
 from .audit import get_audit_log
+from .bridge_api import async_register_bridge_commands
 from .family_api import async_register_family_api_commands
 from .family_user_service import DomoluxFamilyUserService
 from .frontend import (
@@ -51,6 +52,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up the Domolux Roles integration domain state."""
     hass.data.setdefault(DOMAIN, {})
     async_register_websocket_commands(hass)
+    async_register_bridge_commands(hass)
     async_register_family_api_commands(hass)
     async_register_permission_api_commands(hass)
     await async_register_view_api_commands(hass)

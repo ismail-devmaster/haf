@@ -180,6 +180,9 @@ async def _execute_atomic_permission_mutation(
                     },
                 )
             else:
+                bump = getattr(store, "bump_revisions", None)
+                if callable(bump):
+                    bump(profile=True)
                 await store.async_save()
         except Exception as persist_err:
             _LOGGER.error(

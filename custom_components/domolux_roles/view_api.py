@@ -37,7 +37,12 @@ from .api_schemas import (
     VIEW_UUID_SCHEMA,
 )
 from .const import ACCESS_LEVEL_CONTROL, ACCESS_LEVEL_READ, DOMAIN
-from .family_api import ERR_FATHER_REQUIRED, ERR_INVALID_INPUT, _require_father
+from .family_api import (
+    ERR_FATHER_REQUIRED,
+    ERR_INVALID_INPUT,
+    _bump_profile_revision,
+    _require_father,
+)
 from .permission_evaluator import DomoluxPermissionEvaluator
 from .store import DomoluxRoleStore
 from .view_manager import (
@@ -122,8 +127,13 @@ async def _is_user_disabled(hass: HomeAssistant, user_id: str) -> bool:
     try:
         store = _get_role_store(hass)
         member = store.get_family_member(user_id)
-        if member and member.status == "disabled":
-            return True
+        if member:
+            status = getattr(member, "status", None)
+            if isinstance(status, str) and status.strip().lower() in (
+                "suspended_disabled",
+                "disabled",
+            ):
+                return True
     except RuntimeError:
         pass
     return False
@@ -258,21 +268,49 @@ async def ws_view_get(
 
     # Apply Entity Binding Data Redaction for non-Father/non-Admin users
     if not (is_father or is_admin):
-        for card_dict in view_dict.get("cards", []):
-            entities_raw = card_dict.get("entities", [])
-            redacted_entities = []
-            for binding_dict in entities_raw:
-                entity_id = binding_dict.get("entity_id")
-                req_access = binding_dict.get(
-                    "required_access", ACCESS_LEVEL_READ
-                )
-                if entity_id:
-                    ent_eval = await evaluator.evaluate_entity_access(
-                        user_id, entity_id, required_level=req_access
-                    )
+        cards = view_dict.get("cards", [])
+        if isinstance(evaluator, DomoluxPermissionEvaluator):
+            # Evaluate every binding against one snapshot (single admin lookup
+            # and one cached entity->view map build) instead of rebuilding
+            # evaluator I/O state per binding.
+            requirements: list[tuple[str, str]] = []
+            for card_dict in cards:
+                for binding_dict in card_dict.get("entities", []):
+                    entity_id = binding_dict.get("entity_id")
+                    if entity_id:
+                        req_access = binding_dict.get(
+                            "required_access", ACCESS_LEVEL_READ
+                        )
+                        requirements.append((entity_id, req_access))
+            decisions = await evaluator.evaluate_entities_access(
+                user_id, requirements
+            )
+            decision_iter = iter(decisions)
+            for card_dict in cards:
+                redacted_entities = []
+                for binding_dict in card_dict.get("entities", []):
+                    if not binding_dict.get("entity_id"):
+                        continue
+                    ent_eval = next(decision_iter)
                     if ent_eval.granted:
                         redacted_entities.append(binding_dict)
-            card_dict["entities"] = redacted_entities
+                card_dict["entities"] = redacted_entities
+        else:
+            for card_dict in cards:
+                entities_raw = card_dict.get("entities", [])
+                redacted_entities = []
+                for binding_dict in entities_raw:
+                    entity_id = binding_dict.get("entity_id")
+                    req_access = binding_dict.get(
+                        "required_access", ACCESS_LEVEL_READ
+                    )
+                    if entity_id:
+                        ent_eval = await evaluator.evaluate_entity_access(
+                            user_id, entity_id, required_level=req_access
+                        )
+                        if ent_eval.granted:
+                            redacted_entities.append(binding_dict)
+                card_dict["entities"] = redacted_entities
 
     connection.send_result(msg["id"], {"view": view_dict})
 
@@ -335,6 +373,7 @@ async def ws_view_create(
         )
         return
 
+    _bump_profile_revision(hass)
     _async_fire_view_updated(hass, "created", view.view_id, view.view_path)
     connection.send_result(msg["id"], {"success": True, "view": view.to_dict()})
 
@@ -390,6 +429,7 @@ async def ws_view_update(
         )
         return
 
+    _bump_profile_revision(hass)
     _async_fire_view_updated(
         hass, "updated", updated_view.view_id, updated_view.view_path
     )
@@ -447,6 +487,7 @@ async def ws_view_delete(
         )
         return
 
+    _bump_profile_revision(hass)
     _async_fire_view_updated(hass, "deleted", view_id, view_path)
     connection.send_result(msg["id"], {"success": True, "view_id": view_id})
 

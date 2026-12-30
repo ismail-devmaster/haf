@@ -112,7 +112,9 @@ export interface DomoluxRoleInfo {
  * 4. Fails safe if integration is unavailable, disconnected, or backend errors occur.
  * 5. Strictly enforces non-admin requirement: if user is admin/owner, isFather is false.
  */
-export async function getDomoluxRole(hass: HomeAssistant): Promise<DomoluxRoleInfo> {
+export async function getDomoluxRole(
+  hass: HomeAssistant
+): Promise<DomoluxRoleInfo> {
   const user = hass?.user;
   const userId = user?.id || null;
   const isAdmin = Boolean(user?.is_admin);
@@ -184,7 +186,10 @@ export function isOwnerUser(hass: HomeAssistant): boolean {
 /**
  * Check if the current user is active Father (must NOT be admin/owner).
  */
-export function isFatherUser(hass: HomeAssistant, roleInfo?: DomoluxRoleInfo): boolean {
+export function isFatherUser(
+  hass: HomeAssistant,
+  roleInfo?: DomoluxRoleInfo
+): boolean {
   if (isAdminUser(hass) || isOwnerUser(hass)) {
     return false;
   }
@@ -213,19 +218,33 @@ export function subscribeDomoluxRole(
   callback: (roleInfo: DomoluxRoleInfo) => void
 ): () => void {
   let unsub: (() => void) | undefined;
+  let unsubscribed = false;
 
   const update = async () => {
     const roleInfo = await getDomoluxRole(hass);
-    callback(roleInfo);
+    if (!unsubscribed) {
+      callback(roleInfo);
+    }
   };
 
-  if (hass?.connection && typeof hass.connection.subscribeEvents === "function") {
+  if (
+    hass?.connection &&
+    typeof hass.connection.subscribeEvents === "function"
+  ) {
     const res = hass.connection.subscribeEvents((_event: any) => {
-      update();
+      if (!unsubscribed) {
+        update();
+      }
     }, "domolux_role_changed");
     if (res && typeof (res as any).then === "function") {
       (res as any)
         .then((unsubFunc: any) => {
+          if (unsubscribed) {
+            if (typeof unsubFunc === "function") {
+              unsubFunc();
+            }
+            return;
+          }
           unsub = unsubFunc;
         })
         .catch(() => {
@@ -240,8 +259,14 @@ export function subscribeDomoluxRole(
   update();
 
   return () => {
+    if (unsubscribed) {
+      return;
+    }
+    unsubscribed = true;
     if (unsub) {
-      unsub();
+      const fn = unsub;
+      unsub = undefined;
+      fn();
     }
   };
 }
@@ -256,7 +281,9 @@ export interface MyViewsResult {
 /**
  * Fetch view permissions for the currently authenticated user.
  */
-export async function getMyViewPermissions(hass: HomeAssistant): Promise<MyViewsResult> {
+export async function getMyViewPermissions(
+  hass: HomeAssistant
+): Promise<MyViewsResult> {
   const userId = hass?.user?.id || "";
 
   if (!userId || !hass?.connection || typeof hass?.callWS !== "function") {
@@ -291,14 +318,23 @@ export function subscribeMyViewPermissions(
   callback: (myViews: MyViewsResult) => void
 ): () => void {
   let unsub: (() => void) | undefined;
+  let unsubscribed = false;
 
   const update = async () => {
     const myViews = await getMyViewPermissions(hass);
-    callback(myViews);
+    if (!unsubscribed) {
+      callback(myViews);
+    }
   };
 
-  if (hass?.connection && typeof hass.connection.subscribeEvents === "function") {
+  if (
+    hass?.connection &&
+    typeof hass.connection.subscribeEvents === "function"
+  ) {
     const res = hass.connection.subscribeEvents((event: any) => {
+      if (unsubscribed) {
+        return;
+      }
       const targetUserId = event?.data?.user_id;
       const currentUserId = hass?.user?.id;
       if (!targetUserId || targetUserId === currentUserId) {
@@ -308,6 +344,12 @@ export function subscribeMyViewPermissions(
     if (res && typeof (res as any).then === "function") {
       (res as any)
         .then((unsubFunc: any) => {
+          if (unsubscribed) {
+            if (typeof unsubFunc === "function") {
+              unsubFunc();
+            }
+            return;
+          }
           unsub = unsubFunc;
         })
         .catch(() => {
@@ -322,8 +364,14 @@ export function subscribeMyViewPermissions(
   update();
 
   return () => {
+    if (unsubscribed) {
+      return;
+    }
+    unsubscribed = true;
     if (unsub) {
-      unsub();
+      const fn = unsub;
+      unsub = undefined;
+      fn();
     }
   };
 }
@@ -348,7 +396,9 @@ export async function fetchHouseholdCatalog(
     })) as { catalog?: HouseholdCatalogResult } & HouseholdCatalogResult;
     return (
       res?.catalog ||
-      (res?.devices || res?.dashboards ? (res as HouseholdCatalogResult) : null) || {
+      (res?.devices || res?.dashboards
+        ? (res as HouseholdCatalogResult)
+        : null) || {
         devices: [],
         household_devices: [],
         entities: [],

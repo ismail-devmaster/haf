@@ -307,6 +307,18 @@ export default tseslint.config(
     },
   },
   {
+    // Node.js performance/benchmarking scripts. They run in a Node process,
+    // use `process`/`process.env`, and intentionally print to stdout/stderr
+    // for CLI consumption. They are not browser code.
+    files: ["scripts/performance/*.mjs"],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
     // Published as native ESM, where package subpath imports such as
     // "lit/decorators.js" need their extension.
     files: ["packages/*/src/**/*.ts"],

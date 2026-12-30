@@ -1,0 +1,45 @@
+# Low-resource Home Assistant configuration template.
+# This is an EXAMPLE only: merge into your existing configuration.yaml after
+# backing it up. Do not overwrite an existing installation's config blindly.
+#
+# Using explicit integrations instead of default_config: avoids loading many
+# optional components on a 1 GB RAM / single-core host. Add only what you use.
+
+homeassistant:
+  name: Domolux Home
+  # Replace with your tz database name (for example Africa/Cairo).
+  time_zone: UTC
+  unit_system: metric
+
+http:
+  # Default port is 8123. Only set trusted_proxies if a reverse proxy is used.
+  # use_x_forwarded_for: true
+  # trusted_proxies:
+  #   - 127.0.0.1
+
+frontend: {}
+
+# Enable history/logbook only if you need them on this low-resource target;
+# both add memory and database reads. The core UI does not require them.
+# history:
+# logbook:
+
+recorder:
+  # Keep the database small and avoid frequent disk churn on old HDDs.
+  purge_keep_days: 7
+  commit_interval: 30
+  auto_purge: true
+  auto_repack: false
+  exclude:
+    domains:
+      - updater
+    event_types:
+      - call_service
+
+logger:
+  default: warning
+
+# Note: there is no default_config: block on purpose. If an integration needs
+# a component normally pulled in by default_config, add that component
+# explicitly. Avoid disabling security/feature behavior; only trim unused
+# integrations.

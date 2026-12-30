@@ -35,3 +35,21 @@ node scripts/performance/bundle-baseline.mjs --out /tmp/opencode/perf/bundle.jso
 ```
 
 Requires `hass_frontend/` build artifacts.
+
+## Low-resource / target tooling (2026-12-24)
+
+- `hardware-discover.sh` — read-only hardware/firmware/CPU/RAM/disk/network
+  capture for the target dc5100. Run on the target:
+  `bash scripts/performance/hardware-discover.sh --out /tmp/dc5100-hardware.txt`.
+  The dev-host capture under `docs/performance/evidence/` is format validation
+  only, not target hardware.
+- `ha-runtime-sampler.sh` — read-only CSV sampler for an HA PID:
+  `bash scripts/performance/ha-runtime-sampler.sh --pid <pid> --out <csv> --interval 5`.
+- `backend_benchmark.py` — deterministic synthetic backend benchmark using
+  repository HA stubs:
+  `python3 scripts/performance/backend_benchmark.py --rounds 5 --json <path>`.
+  Results and caveats: `docs/performance/BACKEND_BASELINE.md`.
+
+See `docs/performance/` for feasibility, memory budget, compatibility,
+deployment and low-resource architecture reports, plus
+`deploy/low-resource/` templates.

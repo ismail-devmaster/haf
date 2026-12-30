@@ -1,0 +1,24 @@
+# Optional systemd wrapper for Docker Compose on a minimal Linux host.
+# Install only after reviewing paths/user and enabling Docker at boot:
+#   sudo cp systemd/domolux-ha.service /etc/systemd/system/domolux-ha.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now domolux-ha.service
+#
+# Docker's restart: unless-stopped already restarts the container; this unit
+# additionally ensures compose is brought up after boot without a login shell.
+[Unit]
+Description=Domolux / Home Assistant Container (low-resource profile)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/domolux
+ExecStart=/usr/bin/docker compose up -d
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

@@ -101,7 +101,14 @@ class DomoluxRoleManager:
                 changed = True
 
         if changed:
+            self._bump_profile_revision()
             await self.store.async_save()
+
+    def _bump_profile_revision(self) -> None:
+        """Advance the profile revision when role/family state changes."""
+        bump = getattr(self.store, "bump_revisions", None)
+        if callable(bump):
+            bump(profile=True)
 
     def get_father_assignment(self) -> Optional[FatherRoleAssignment]:
         """Return active Father assignment if present."""
@@ -212,6 +219,7 @@ class DomoluxRoleManager:
             )
 
             self.store.set_father(assignment)
+            self._bump_profile_revision()
             await self.store.async_save()
 
             # The Father is a trusted, non-admin Home Assistant user.  Without a
@@ -239,6 +247,7 @@ class DomoluxRoleManager:
 
             previous_user_id = father.user_id
             self.store.set_father(None)
+            self._bump_profile_revision()
             await self.store.async_save()
 
             _LOGGER.info(
@@ -273,6 +282,7 @@ class DomoluxRoleManager:
             )
             father.status = FatherRoleStatus.ORPHANED_DELETED
             self.store.set_father(None)
+            self._bump_profile_revision()
             await self.store.async_save()
             return
 
@@ -284,6 +294,7 @@ class DomoluxRoleManager:
                     father.user_id,
                 )
                 father.status = FatherRoleStatus.SUSPENDED_DISABLED
+                self._bump_profile_revision()
                 await self.store.async_save()
             return
 
@@ -297,6 +308,7 @@ class DomoluxRoleManager:
                     father.user_id,
                 )
                 father.status = FatherRoleStatus.SUSPENDED_ADMIN
+                self._bump_profile_revision()
                 await self.store.async_save()
             return
 
@@ -307,6 +319,7 @@ class DomoluxRoleManager:
                 father.user_id,
             )
             father.status = FatherRoleStatus.ACTIVE
+            self._bump_profile_revision()
             await self.store.async_save()
 
     async def _async_ensure_father_native_group(self, user_id: str) -> None:

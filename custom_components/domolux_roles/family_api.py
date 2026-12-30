@@ -128,15 +128,45 @@ async def _require_father(
     return user.id
 
 
+def _find_store(hass: HomeAssistant) -> Any | None:
+    """Locate the active DomoluxRoleStore without raising."""
+    domain_data = getattr(hass, "data", None)
+    if isinstance(domain_data, dict):
+        for entry_data in domain_data.get(DOMAIN, {}).values():
+            if isinstance(entry_data, dict) and "store" in entry_data:
+                return entry_data["store"]
+    return None
+
+
+def _bump_profile_revision(hass: HomeAssistant) -> None:
+    """Advance the profile revision after a family/view state change."""
+    store = _find_store(hass)
+    if store is None:
+        return
+    bump = getattr(store, "bump_revisions", None)
+    if callable(bump):
+        bump(profile=True)
+
+
+def _async_fire_family_changed(
+    hass: HomeAssistant, user_id: str, action: str
+) -> None:
+    """Notify context subscribers that a managed family member changed."""
+    bus = getattr(hass, "bus", None)
+    fire = getattr(bus, "async_fire", None) if bus is not None else None
+    if callable(fire):
+        fire(
+            "domolux_family_changed",
+            {"user_id": user_id, "action": action},
+        )
+
+
 def _prune_deleted_member(hass: HomeAssistant, user_id: str) -> None:
     """Remove every residual grant for a deleted family member."""
-    domain_data = hass.data.get(DOMAIN, {})
-    for entry_data in domain_data.values():
-        if isinstance(entry_data, dict) and "store" in entry_data:
-            store = entry_data["store"]
-            store.remove_family_member(user_id)
-            store.reset_user_permissions(user_id)
-            return
+    store = _find_store(hass)
+    if store is not None:
+        store.remove_family_member(user_id)
+        store.reset_user_permissions(user_id)
 
 
 def _record_denied(connection, reason: str) -> None:
@@ -302,6 +332,8 @@ async def ws_family_create(
             password=password,
             metadata=metadata,
         )
+        _bump_profile_revision(hass)
+        _async_fire_family_changed(hass, record.user_id, "created")
 
         connection.send_result(
             msg["id"],
@@ -368,6 +400,10 @@ async def ws_family_delete(
                 hard_close=True,
                 actor_id=father_id,
             )
+        else:
+            _prune_deleted_member(hass, target_user_id)
+            _bump_profile_revision(hass)
+        _async_fire_family_changed(hass, target_user_id, "deleted")
         connection.send_result(
             msg["id"],
             {
@@ -428,6 +464,9 @@ async def ws_family_disable(
                 hard_close=True,
                 actor_id=father_id,
             )
+        else:
+            _bump_profile_revision(hass)
+        _async_fire_family_changed(hass, target_user_id, "disabled")
         member = service.get_family_member(target_user_id)
         connection.send_result(
             msg["id"],
@@ -481,6 +520,8 @@ async def ws_family_enable(
     try:
         await _verify_and_get_target_member(hass, service, target_user_id, father_id)
         await service.async_enable_family_user(target_user_id)
+        _bump_profile_revision(hass)
+        _async_fire_family_changed(hass, target_user_id, "enabled")
         member = service.get_family_member(target_user_id)
         connection.send_result(
             msg["id"],

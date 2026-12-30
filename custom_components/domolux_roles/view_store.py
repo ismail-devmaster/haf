@@ -37,6 +37,9 @@ class DomoluxViewStore:
         self.hass = hass
         self._store = self._init_store(hass)
         self._views: dict[str, DomoluxView] = {}
+        # Monotonic revision used by derived read caches (e.g. permission
+        # evaluator entity->view map). Incremented on every in-memory mutation.
+        self._revision = 0
         self._metadata: dict[str, Any] = {
             "created_at": datetime.now(timezone.utc).isoformat(),
             "last_updated": datetime.now(timezone.utc).isoformat(),
@@ -60,6 +63,15 @@ class DomoluxViewStore:
         """Return in-memory dict of view_id -> DomoluxView."""
         return self._views
 
+    @property
+    def revision(self) -> int:
+        """Return the in-memory mutation revision for derived caches."""
+        return self._revision
+
+    def touch(self) -> None:
+        """Invalidate derived read caches after a mutation."""
+        self._revision += 1
+
     def get_view(self, view_id: str) -> Optional[DomoluxView]:
         """Get a view by view_id."""
         return self._views.get(view_id)
@@ -81,11 +93,13 @@ class DomoluxViewStore:
                     f"A view with view_path '{cleaned_path}' already exists (ID: {existing_id})."
                 )
         self._views[view.view_id] = view
+        self.touch()
 
     def remove_view(self, view_id: str) -> bool:
         """Remove a view from memory by view_id."""
         if view_id in self._views:
             del self._views[view_id]
+            self.touch()
             return True
         return False
 
@@ -197,6 +211,7 @@ class DomoluxViewStore:
 
             if "metadata" in validated_data and isinstance(validated_data["metadata"], dict):
                 self._metadata = validated_data["metadata"]
+            self.touch()
 
         except (
             ViewStorageCorruptionError,
@@ -209,6 +224,7 @@ class DomoluxViewStore:
                 err,
             )
             self._views = {}
+            self.touch()
         except Exception as err:
             _LOGGER.error(
                 "Unexpected View storage read error for key '%s': %s. "
@@ -217,6 +233,7 @@ class DomoluxViewStore:
                 err,
             )
             self._views = {}
+            self.touch()
 
         return self._views
 

@@ -59,3 +59,42 @@ Budgets should be updated after the first stable baseline on target hardware.
 Store results as JSON and summarize in `docs/performance/BASELINE.md` / `OPTIMIZATION_REPORT.md`.
 Include environment, commit, browser, device class, and run count.
 Never report a single noisy run as proof.
+
+## Low-resource / dc5100 report set (2026-12-24)
+
+- `HARDWARE_PROFILE.md` — reported target vs measured dev host profile (target
+  discovery blocked).
+- `HARDWARE_FEASIBILITY.md` — HAOS incompatible (UEFI/2 GB baseline); HA
+  Container on legacy-BIOS 64-bit Linux is the conditional primary path.
+- `COMPATIBILITY_MATRIX.md` — installation, hardware-capability, and
+  Domolux/security compatibility status.
+- `MEMORY_BUDGET.md` — estimated MiB budget ranges for 1 GB RAM.
+- `BACKEND_BASELINE.md` — synthetic before/after benchmark + Python tests.
+- `FRONTEND_BASELINE.md` — artifact/microbench baseline + 2026-12-24 frontend
+  changes/tests.
+- `LOW_RESOURCE_ARCHITECTURE.md` — topology, caches, CSS profile, invariants.
+- `DEPLOYMENT_GUIDE.md` — conditional target deployment steps and gates.
+- `evidence/` — raw dev-host JSON/hardware captures.
+- `deploy/low-resource/` (repo root) — compose/config templates, optional
+  systemd unit, backup/rollback guide.
+
+### New commands
+
+```bash
+# Read-only target hardware capture (validated on dev host only)
+bash scripts/performance/hardware-discover.sh --out /tmp/dc5100-hardware.txt
+
+# Deterministic backend benchmark (synthetic HA stubs, dev host)
+python3 scripts/performance/backend_benchmark.py --rounds 5 \
+  --json /tmp/opencode/perf/backend.json
+
+# Read-only HA PID resource sampler for target soak
+bash scripts/performance/ha-runtime-sampler.sh \
+  --pid "$(docker inspect -f '{{.State.Pid}}' homeassistant)" \
+  --out /tmp/opencode/perf/dc5100-soak.csv --interval 5
+```
+
+Use system `python3` for pytest (`.venv` lacks pytest/HA packages). For
+targeted frontend tests use
+`pnpm exec vitest run --config test/vitest.config.ts <files>` because
+`pnpm test -- <files>` timed out in this environment.

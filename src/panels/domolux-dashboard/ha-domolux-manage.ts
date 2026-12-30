@@ -18,9 +18,23 @@ import {
   type DomoluxView,
 } from "../../data/domolux_view_client";
 
+function hassConnectionChanged(
+  value: HomeAssistant,
+  oldValue: HomeAssistant
+): boolean {
+  if (!value || !oldValue) {
+    return true;
+  }
+  return (
+    value.user?.id !== oldValue.user?.id ||
+    value.connection !== oldValue.connection
+  );
+}
+
 @customElement("ha-domolux-manage")
 export class HaDomoluxManage extends LitElement {
-  @property({ attribute: false }) public hass!: HomeAssistant;
+  @property({ attribute: false, hasChanged: hassConnectionChanged })
+  public hass!: HomeAssistant;
 
   @property({ type: Boolean }) public narrow = false;
 
@@ -46,6 +60,9 @@ export class HaDomoluxManage extends LitElement {
 
   private _unsubPermissions?: () => void;
   private _unsubView?: () => void;
+  private _permissionsHass?: HomeAssistant;
+  private _viewRequest = 0;
+  private _loadingPath?: string;
 
   public connectedCallback(): void {
     super.connectedCallback();
@@ -54,13 +71,19 @@ export class HaDomoluxManage extends LitElement {
 
   public disconnectedCallback(): void {
     super.disconnectedCallback();
+    // Cancel in-flight view loads and release both subscriptions.
+    this._viewRequest += 1;
     this._unsubscribePermissions();
+    this._unsubscribeView();
   }
 
   public updated(changedProps: Map<string, any>): void {
     super.updated(changedProps);
     if (changedProps.has("hass") && this.hass) {
-      if (!this._unsubPermissions) {
+      const connectionChanged =
+        this._permissionsHass?.user?.id !== this.hass.user?.id ||
+        this._permissionsHass?.connection !== this.hass.connection;
+      if (!this._unsubPermissions || connectionChanged) {
         this._subscribePermissions();
       }
     }
@@ -86,10 +109,14 @@ export class HaDomoluxManage extends LitElement {
       return;
     }
     this._unsubscribePermissions();
+    this._permissionsHass = this.hass;
 
     this._unsubPermissions = subscribeMyViewPermissions(
       this.hass,
       (myViews) => {
+        if (this._permissionsHass !== this.hass) {
+          return;
+        }
         this._myViews = myViews;
         this._evaluateAccess();
         this._loading = false;
@@ -107,31 +134,56 @@ export class HaDomoluxManage extends LitElement {
       this._unsubPermissions();
       this._unsubPermissions = undefined;
     }
+    this._permissionsHass = undefined;
   }
 
   private async _loadView(): Promise<void> {
-    if (!this.hass || this._viewLoading) return;
+    if (!this.hass) return;
     const path = this._getViewPath();
     if (!path || path === "default") {
-      this._view = null;
-      this._viewError = null;
+      this._clearView();
       return;
     }
-    this._viewLoading = true;
+    // Same-path refresh keeps the rendered view visible instead of flashing
+    // a spinner; a different path or a newer request supersedes the load.
+    if (this._viewLoading && this._loadingPath === path) return;
+    const requestId = ++this._viewRequest;
+    this._loadingPath = path;
+    this._viewLoading = !this._view || this._view.view_path !== path;
     this._viewError = null;
     try {
       const view = await getView(this.hass, { view_path: path });
+      if (
+        requestId !== this._viewRequest ||
+        !this._allowed ||
+        this._getViewPath() !== path
+      ) {
+        return;
+      }
       this._view = view;
       this._subscribeViewUpdates(view.view_id);
     } catch (err: any) {
+      if (
+        requestId !== this._viewRequest ||
+        !this._allowed ||
+        this._getViewPath() !== path
+      ) {
+        return;
+      }
+      this._unsubscribeView();
       this._view = null;
       this._viewError = err?.message || String(err);
     } finally {
-      this._viewLoading = false;
+      if (requestId === this._viewRequest) {
+        this._viewLoading = false;
+        this._loadingPath = undefined;
+      }
     }
   }
 
   private _clearView(): void {
+    this._viewRequest += 1;
+    this._loadingPath = undefined;
     this._unsubscribeView();
     this._view = null;
     this._viewError = null;
@@ -236,7 +288,10 @@ export class HaDomoluxManage extends LitElement {
       `;
     }
 
-    if (this._loading || this._viewLoading) {
+    if (
+      this._viewLoading &&
+      (!this._view || this._view.view_path !== this._getViewPath())
+    ) {
       return html`
         <div class="center-container">
           <ha-progress-ring active></ha-progress-ring>
@@ -257,7 +312,9 @@ export class HaDomoluxManage extends LitElement {
     }
 
     // Management console mode: /manage route — render parent console instead of dashboard view
-    const isManageRoute = this._getViewPath() === "" && this.route?.path?.replace(/^\//, "").trim() === "manage";
+    const isManageRoute =
+      this._getViewPath() === "" &&
+      this.route?.path?.replace(/^\//, "").trim() === "manage";
     if (!this._view && isManageRoute) {
       return html`
         <div class="dashboard-content">

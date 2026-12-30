@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DOMOLUX Roles Integration Lab</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #090d16;
+        --panel: #111827;
+        --panel-2: #0f1624;
+        --border: #263247;
+        --text: #e8eef8;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #22c55e;
+        --danger: #fb7185;
+        --warning: #fbbf24;
+        --mono:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(
+            circle at top left,
+            rgba(56, 189, 248, 0.12),
+            transparent 34rem
+          ),
+          radial-gradient(
+            circle at bottom right,
+            rgba(34, 197, 94, 0.08),
+            transparent 30rem
+          ),
+          var(--bg);
+        color: var(--text);
+        font:
+          14px/1.5 system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+
+      .page {
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 28px 18px 56px;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.45rem, 3vw, 2.1rem);
+        letter-spacing: -0.02em;
+      }
+
+      .subtitle {
+        margin: 6px 0 0;
+        color: var(--muted);
+        max-width: 70ch;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 7px 12px;
+        background: rgba(15, 22, 36, 0.86);
+        color: var(--muted);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+
+      .badge.connected {
+        color: #bbf7d0;
+        border-color: rgba(34, 197, 94, 0.5);
+      }
+
+      .badge.connected .dot {
+        background: var(--accent-2);
+        box-shadow: 0 0 12px rgba(34, 197, 94, 0.8);
+      }
+
+      .badge.subscribed {
+        color: #bae6fd;
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+
+      .badge.subscribed .dot {
+        background: var(--accent);
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+      }
+
+      .notice {
+        border: 1px solid rgba(251, 191, 36, 0.35);
+        background: rgba(251, 191, 36, 0.08);
+        color: #fde68a;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 20px;
+        font-size: 0.92rem;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .panel {
+        background: linear-gradient(
+          180deg,
+          rgba(17, 24, 39, 0.96),
+          rgba(13, 19, 32, 0.96)
+        );
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 18px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
+        min-width: 0;
+      }
+
+      .span-12 {
+        grid-column: span 12;
+      }
+      .span-7 {
+        grid-column: span 7;
+      }
+      .span-5 {
+        grid-column: span 5;
+      }
+      .span-6 {
+        grid-column: span 6;
+      }
+
+      @media (max-width: 920px) {
+        .span-7,
+        .span-5,
+        .span-6 {
+          grid-column: span 12;
+        }
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 1rem;
+        letter-spacing: 0.01em;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+      }
+
+      .field {
+        display: grid;
+        gap: 5px;
+        flex: 1 1 220px;
+        min-width: 0;
+      }
+
+      label {
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+
+      input,
+      textarea,
+      select {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #0a111d;
+        color: var(--text);
+        padding: 9px 11px;
+        font: inherit;
+        outline: none;
+      }
+
+      textarea {
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        min-height: 190px;
+        resize: vertical;
+      }
+
+      input:focus,
+      textarea:focus,
+      select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+      }
+
+      button {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #172033;
+        color: var(--text);
+        padding: 9px 13px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        transition:
+          transform 120ms ease,
+          border-color 120ms ease,
+          background 120ms ease;
+      }
+
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+        background: #1b2940;
+      }
+
+      button:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      button.primary {
+        background: #0c4a6e;
+        border-color: #0284c7;
+      }
+
+      button.success {
+        background: #14532d;
+        border-color: #16a34a;
+      }
+
+      button.danger {
+        background: #4c0519;
+        border-color: #be123c;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin: 8px 0 0;
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .meta {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 9px 11px;
+        min-width: 0;
+      }
+
+      .meta dt {
+        color: var(--muted);
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 3px;
+      }
+
+      .meta dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin-bottom: 12px;
+      }
+
+      .chip {
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        padding: 4px 9px;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .chip.yes {
+        color: #bbf7d0;
+        border-color: rgba(34, 197, 94, 0.45);
+        background: rgba(34, 197, 94, 0.08);
+      }
+
+      .chip.no {
+        color: #fecdd3;
+        border-color: rgba(251, 113, 133, 0.35);
+        background: rgba(251, 113, 133, 0.06);
+      }
+
+      pre {
+        margin: 0;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: #070c14;
+        color: #cbd5e1;
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        line-height: 1.45;
+        overflow: auto;
+        max-height: 360px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .log {
+        min-height: 170px;
+        max-height: 330px;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: #070c14;
+        padding: 8px;
+        font-family: var(--mono);
+        font-size: 0.76rem;
+      }
+
+      .log-entry {
+        padding: 6px 8px;
+        border-bottom: 1px solid rgba(38, 50, 71, 0.65);
+        overflow-wrap: anywhere;
+      }
+
+      .log-entry:last-child {
+        border-bottom: 0;
+      }
+
+      .log-time {
+        color: var(--muted);
+        margin-right: 6px;
+      }
+
+      .log-entry.error {
+        color: #fecdd3;
+      }
+      .log-entry.success {
+        color: #bbf7d0;
+      }
+      .log-entry.info {
+        color: #bae6fd;
+      }
+
+      .output {
+        min-height: 76px;
+        margin-top: 10px;
+      }
+
+      .small-btn {
+        padding: 6px 9px;
+        font-size: 0.78rem;
+      }
+
+      details {
+        margin-top: 10px;
+        color: var(--muted);
+      }
+
+      summary {
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .details-body {
+        padding-top: 9px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .section-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header>
+        <div>
+          <h1>DOMOLUX Roles Integration Lab</h1>
+          <p class="subtitle">
+            Standalone contract test page for
+            <code>domolux-roles-bridge.js</code>. It connects to Home Assistant
+            with a real authenticated WebSocket, displays the server-derived
+            context for that connection, and tests live context subscriptions
+            and the Father-only composite permission update.
+          </p>
+        </div>
+        <div id="statusBadge" class="badge">
+          <span class="dot"></span><span id="statusText">Disconnected</span>
+        </div>
+      </header>
+
+      <div class="notice">
+        <strong>Security &amp; identity:</strong> identity, role, capabilities
+        and permissions come only from the authenticated Home Assistant
+        WebSocket session. This page never stores a role, user id, or token in
+        localStorage/sessionStorage, and never accepts a caller role from the
+        UI. A shared Home Assistant access token authenticates as
+        <em>one</em> Home Assistant user: use separate HA users/sessions (for
+        example Father and Child accounts) to test different roles.
+      </div>
+
+      <section class="grid">
+        <article class="panel span-12">
+          <h2>1. Connection</h2>
+          <div class="row">
+            <div class="field">
+              <label for="haUrl">Home Assistant URL</label>
+              <input
+                id="haUrl"
+                type="url"
+                placeholder="https://homeassistant.local:8123"
+                autocomplete="off"
+              />
+            </div>
+            <div class="field">
+              <label for="accessToken"
+                >Access token (kept in memory only)</label
+              >
+              <input
+                id="accessToken"
+                type="password"
+                placeholder="Long-lived token or current access token"
+                autocomplete="off"
+              />
+            </div>
+            <button id="connectBtn" class="primary" type="button">
+              Connect
+            </button>
+            <button id="disconnectBtn" type="button" disabled>
+              Disconnect
+            </button>
+          </div>
+          <p class="hint">
+            Serve this page from Home Assistant
+            (<code>/local/domolux-roles-bridge/test-roles-integration.html</code>)
+            or any local HTTP server. The WebSocket URL is derived as
+            <code>ws(s)://&lt;host&gt;/api/websocket</code>. The token is sent
+            only to Home Assistant for the WebSocket auth handshake and is never
+            persisted.
+          </p>
+        </article>
+
+        <article class="panel span-7">
+          <h2>2. Current-user context</h2>
+          <div class="section-actions">
+            <button id="refreshBtn" type="button" disabled>
+              Refresh context
+            </button>
+            <button id="subscribeBtn" class="success" type="button" disabled>
+              Subscribe live
+            </button>
+            <button id="unsubscribeBtn" type="button" disabled>
+              Unsubscribe
+            </button>
+          </div>
+          <div id="identityMeta" class="meta-grid"></div>
+          <div id="capabilities" class="chips"></div>
+          <pre id="contextJson">No context loaded.</pre>
+        </article>
+
+        <article class="panel span-5">
+          <h2>3. Event log</h2>
+          <div class="section-actions">
+            <button id="clearLogBtn" class="small-btn" type="button">
+              Clear log
+            </button>
+          </div>
+          <div id="log" class="log" aria-live="polite"></div>
+        </article>
+
+        <article class="panel span-6">
+          <h2>4. Father-only composite permission update</h2>
+          <p id="permissionGate" class="hint">
+            Connect and load context to inspect the server-derived
+            <code>can_manage_permissions</code> capability.
+          </p>
+          <div class="field">
+            <label for="updatePayload"
+              >Composite update payload (strict JSON, no
+              <code>type</code>/<code>id</code>)</label
+            >
+            <textarea id="updatePayload" spellcheck="false">
+{
+  "user_id": "",
+  "default_access_level": "read"
+}</textarea>
+          </div>
+          <details>
+            <summary>Load example payloads</summary>
+            <div class="details-body">
+              <button class="small-btn" type="button" data-example="read">
+                Set default read
+              </button>
+              <button class="small-btn" type="button" data-example="rule">
+                Set read + entity rule
+              </button>
+              <button class="small-btn" type="button" data-example="view">
+                Allow view + access level
+              </button>
+              <button class="small-btn" type="button" data-example="reset">
+                Reset permissions
+              </button>
+            </div>
+          </details>
+          <div class="row" style="margin-top: 10px">
+            <button id="updateBtn" class="primary" type="button" disabled>
+              Send composite update
+            </button>
+            <button id="clearOutputBtn" class="small-btn" type="button">
+              Clear output
+            </button>
+          </div>
+          <p class="hint">
+            The backend enforces Father authorization, managed-member target
+            validation, strict payload validation, atomic HA synchronization,
+            and rollback. Non-Father callers can send to verify the server
+            returns
+            <code>unauthorized</code>; no client-side role check is trusted.
+          </p>
+        </article>
+
+        <article class="panel span-6">
+          <h2>5. Permission update result</h2>
+          <pre id="updateOutput" class="output">No update sent yet.</pre>
+        </article>
+      </section>
+    </main>
+
+    <script type="module">
+      import {
+        DomoluxBridgeError,
+        DomoluxRolesBridge,
+        DOMOLUX_BRIDGE_COMMANDS,
+        isDomoluxBridgeError,
+      } from "./domolux-roles-bridge.js";
+
+      const $ = (id) => document.getElementById(id);
+
+      const ui = {
+        statusBadge: $("statusBadge"),
+        statusText: $("statusText"),
+        haUrl: $("haUrl"),
+        accessToken: $("accessToken"),
+        connectBtn: $("connectBtn"),
+        disconnectBtn: $("disconnectBtn"),
+        refreshBtn: $("refreshBtn"),
+        subscribeBtn: $("subscribeBtn"),
+        unsubscribeBtn: $("unsubscribeBtn"),
+        identityMeta: $("identityMeta"),
+        capabilities: $("capabilities"),
+        contextJson: $("contextJson"),
+        log: $("log"),
+        clearLogBtn: $("clearLogBtn"),
+        permissionGate: $("permissionGate"),
+        updatePayload: $("updatePayload"),
+        updateBtn: $("updateBtn"),
+        clearOutputBtn: $("clearOutputBtn"),
+        updateOutput: $("updateOutput"),
+      };
+
+      let connection = null;
+      let bridge = null;
+      let context = null;
+      let subscription = null;
+      let subscribed = false;
+
+      // ---------------------------------------------------------------------
+      // Minimal authenticated Home Assistant WebSocket client (for this lab)
+      // ---------------------------------------------------------------------
+
+      class LabHaConnection {
+        constructor(wsUrl, token) {
+          this.wsUrl = wsUrl;
+          this.token = token;
+          this.ws = null;
+          this.nextId = 1;
+          this.commands = new Map();
+          this.closed = false;
+        }
+
+        connect() {
+          return new Promise((resolve, reject) => {
+            let settled = false;
+            const settleError = (err) => {
+              if (settled) return;
+              settled = true;
+              reject(err);
+            };
+            const settleSuccess = () => {
+              if (settled) return;
+              settled = true;
+              resolve(this);
+            };
+
+            let ws;
+            try {
+              ws = new WebSocket(this.wsUrl);
+            } catch (err) {
+              settleError(err);
+              return;
+            }
+            this.ws = ws;
+
+            ws.addEventListener("message", (rawEvent) => {
+              let parsed;
+              try {
+                parsed = JSON.parse(rawEvent.data);
+              } catch (_err) {
+                return;
+              }
+              const messages = Array.isArray(parsed) ? parsed : [parsed];
+              for (const message of messages) {
+                this._handleMessage(message, { settleError, settleSuccess });
+              }
+            });
+
+            ws.addEventListener("error", () => {
+              if (!settled) {
+                settleError(new Error("WebSocket connection failed."));
+              }
+            });
+
+            ws.addEventListener("close", (event) => {
+              this.closed = true;
+              const err = new Error(
+                event && event.reason
+                  ? `WebSocket closed: ${event.reason}`
+                  : "WebSocket closed."
+              );
+              if (!settled) {
+                settleError(err);
+              }
+              for (const [id, command] of this.commands) {
+                this.commands.delete(id);
+                if (
+                  !command.subscription &&
+                  typeof command.reject === "function"
+                ) {
+                  command.reject(err);
+                }
+              }
+              this.token = "";
+              window.dispatchEvent(new CustomEvent("domolux-lab-disconnected"));
+            });
+          });
+        }
+
+        _send(message) {
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            throw {
+              code: "connection_lost",
+              message: "WebSocket is not connected.",
+            };
+          }
+          this.ws.send(JSON.stringify(message));
+        }
+
+        _handleMessage(message, { settleError, settleSuccess }) {
+          if (!message || typeof message !== "object") return;
+          if (message.type === "auth_required") {
+            this._send({ type: "auth", access_token: this.token });
+            return;
+          }
+          if (message.type === "auth_ok") {
+            settleSuccess();
+            return;
+          }
+          if (message.type === "auth_invalid") {
+            settleError(
+              new Error(
+                message.message || "Home Assistant authentication failed."
+              )
+            );
+            return;
+          }
+          if (message.id === undefined) return;
+          const command = this.commands.get(message.id);
+          if (!command) return;
+
+          if (message.type === "event") {
+            if (typeof command.callback === "function") {
+              try {
+                command.callback(message.event);
+              } catch (_err) {
+                // Consumer callback errors must not break the lab socket.
+              }
+            }
+            return;
+          }
+
+          if (message.type === "result") {
+            if (message.success) {
+              if (command.subscription) {
+                command.active = true;
+                if (typeof command.resolve === "function") {
+                  command.resolve(() =>
+                    this._unsubscribeSubscription(message.id)
+                  );
+                }
+                return;
+              }
+              this.commands.delete(message.id);
+              if (typeof command.resolve === "function") {
+                command.resolve(message.result);
+              }
+            } else {
+              this.commands.delete(message.id);
+              if (typeof command.reject === "function") {
+                command.reject(
+                  message.error || {
+                    code: "unknown_error",
+                    message: "Command failed.",
+                  }
+                );
+              }
+            }
+          }
+        }
+
+        async callWS(message) {
+          const id = this.nextId++;
+          return new Promise((resolve, reject) => {
+            this.commands.set(id, { resolve, reject, subscription: false });
+            try {
+              this._send({ ...message, id });
+            } catch (err) {
+              this.commands.delete(id);
+              reject(err);
+            }
+          });
+        }
+
+        async subscribeMessage(callback, message) {
+          const id = this.nextId++;
+          return new Promise((resolve, reject) => {
+            this.commands.set(id, {
+              callback,
+              resolve,
+              reject,
+              subscription: true,
+              active: false,
+            });
+            try {
+              this._send({ ...message, id });
+            } catch (err) {
+              this.commands.delete(id);
+              reject(err);
+            }
+          });
+        }
+
+        async _unsubscribeSubscription(subscriptionId) {
+          const command = this.commands.get(subscriptionId);
+          if (!command) return;
+          this.commands.delete(subscriptionId);
+          if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+          const id = this.nextId++;
+          this.commands.set(id, {
+            resolve: () => {},
+            reject: () => {},
+            subscription: false,
+          });
+          try {
+            this._send({
+              id,
+              type: "unsubscribe_events",
+              subscription: subscriptionId,
+            });
+          } catch (_err) {
+            this.commands.delete(id);
+          }
+        }
+
+        close() {
+          this.closed = true;
+          this.token = "";
+          if (this.ws && this.ws.readyState <= WebSocket.OPEN) {
+            this.ws.close();
+          }
+          this.ws = null;
+          this.commands.clear();
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // UI helpers
+      // ---------------------------------------------------------------------
+
+      function nowTime() {
+        return new Date().toLocaleTimeString();
+      }
+
+      function addLog(kind, text) {
+        const entry = document.createElement("div");
+        entry.className = `log-entry ${kind}`;
+        const time = document.createElement("span");
+        time.className = "log-time";
+        time.textContent = nowTime();
+        entry.append(time, document.createTextNode(text));
+        ui.log.append(entry);
+        ui.log.scrollTop = ui.log.scrollHeight;
+      }
+
+      function describeError(error) {
+        if (isDomoluxBridgeError(error)) {
+          return `${error.code}: ${error.message}${error.command ? ` [${error.command}]` : ""}`;
+        }
+        if (error && typeof error === "object") {
+          const code = error.code || "error";
+          const message = error.message || String(error);
+          return `${code}: ${message}`;
+        }
+        return String(error);
+      }
+
+      function showUpdateOutput(text, isError = false) {
+        ui.updateOutput.textContent = text;
+        ui.updateOutput.style.color = isError ? "#fecdd3" : "";
+      }
+
+      function setStatus() {
+        const connected = Boolean(connection && !connection.closed);
+        let text = connected ? "Connected" : "Disconnected";
+        ui.statusBadge.className = "badge";
+        if (connected) {
+          ui.statusBadge.classList.add("connected");
+        }
+        if (connected && subscribed) {
+          ui.statusBadge.classList.add("subscribed");
+          text = "Connected · live";
+        }
+        ui.statusText.textContent = text;
+
+        ui.connectBtn.disabled = connected;
+        ui.haUrl.disabled = connected;
+        ui.accessToken.disabled = connected;
+        ui.disconnectBtn.disabled = !connected;
+        ui.refreshBtn.disabled = !connected || !bridge;
+        ui.subscribeBtn.disabled = !connected || !bridge || subscribed;
+        ui.unsubscribeBtn.disabled = !connected || !bridge || !subscribed;
+        ui.updateBtn.disabled = !connected || !bridge;
+      }
+
+      function renderContext() {
+        ui.contextJson.textContent = context
+          ? JSON.stringify(context, null, 2)
+          : "No context loaded.";
+        ui.identityMeta.replaceChildren();
+        ui.capabilities.replaceChildren();
+
+        if (!context) {
+          ui.permissionGate.textContent =
+            "Connect and load context to inspect the server-derived can_manage_permissions capability.";
+          return;
+        }
+
+        const metaEntries = [
+          ["user id", context.user.id],
+          ["display name", context.user.display_name ?? "—"],
+          ["username", context.user.username ?? "—"],
+          ["role", context.identity.role],
+          ["identity kind", context.identity.identity_kind],
+          ["active", String(context.identity.active)],
+          ["managed member", String(context.identity.is_managed_member)],
+          ["member status", context.identity.member_status ?? "—"],
+          ["father assigned", String(context.identity.father_assigned)],
+          ["policy revision", String(context.policy_revision)],
+          ["generated at", context.generated_at],
+        ];
+
+        for (const [label, value] of metaEntries) {
+          const dl = document.createElement("dl");
+          dl.className = "meta";
+          const dt = document.createElement("dt");
+          dt.textContent = label;
+          const dd = document.createElement("dd");
+          dd.textContent = String(value);
+          dl.append(dt, dd);
+          ui.identityMeta.append(dl);
+        }
+
+        for (const [key, value] of Object.entries(context.capabilities)) {
+          const chip = document.createElement("span");
+          chip.className = `chip ${value ? "yes" : "no"}`;
+          chip.textContent = `${key}: ${value}`;
+          ui.capabilities.append(chip);
+        }
+
+        const canManage = context.capabilities.can_manage_permissions === true;
+        if (canManage) {
+          ui.permissionGate.textContent =
+            "Server context grants can_manage_permissions. Updates still run existing backend Father authorization, validation, atomic HA synchronization and rollback.";
+        } else {
+          ui.permissionGate.textContent =
+            "Server context reports can_manage_permissions=false. This page will still allow a direct request so you can verify the backend rejects it with unauthorized.";
+        }
+      }
+
+      async function loadContext(reason = "getContext") {
+        if (!bridge) return;
+        try {
+          context = await bridge.getContext();
+          renderContext();
+          addLog(
+            "info",
+            `${reason}: loaded context for ${context.user.id} (${context.identity.identity_kind})`
+          );
+        } catch (error) {
+          addLog("error", `${reason} failed — ${describeError(error)}`);
+        }
+      }
+
+      async function subscribeLive() {
+        if (!bridge || subscribed) return;
+        try {
+          const result = await bridge.subscribeContext(
+            (event) => {
+              context = event.context;
+              renderContext();
+              addLog(
+                "info",
+                `live event (${event.reason}) for ${context.user.id}`
+              );
+            },
+            {
+              onError: (error) => {
+                addLog("error", `subscription error — ${describeError(error)}`);
+              },
+            }
+          );
+          subscription = result;
+          subscribed = true;
+          context = result.context;
+          renderContext();
+          addLog("success", "subscribed to domolux/bridge/context/subscribe");
+        } catch (error) {
+          addLog("error", `subscribe failed — ${describeError(error)}`);
+        }
+        setStatus();
+      }
+
+      async function unsubscribeLive() {
+        if (!subscription) return;
+        const active = subscription;
+        subscription = null;
+        subscribed = false;
+        setStatus();
+        try {
+          await active.unsubscribe();
+          addLog("info", "unsubscribed from live context");
+        } catch (error) {
+          addLog("error", `unsubscribe failed — ${describeError(error)}`);
+        }
+      }
+
+      async function connect() {
+        const rawUrl = ui.haUrl.value.trim() || location.origin;
+        if (!rawUrl || rawUrl === "null" || rawUrl.startsWith("file:")) {
+          addLog(
+            "error",
+            "Enter the Home Assistant URL (for example https://homeassistant.local:8123)."
+          );
+          return;
+        }
+        const token = ui.accessToken.value.trim();
+        if (!token) {
+          addLog(
+            "error",
+            "Enter a Home Assistant access token for the WebSocket auth handshake."
+          );
+          return;
+        }
+
+        let parsed;
+        try {
+          parsed = new URL(
+            rawUrl.includes("://") ? rawUrl : `https://${rawUrl}`
+          );
+        } catch (_err) {
+          addLog("error", "Invalid Home Assistant URL.");
+          return;
+        }
+        const wsProtocol = parsed.protocol === "http:" ? "ws:" : "wss:";
+        const wsUrl = `${wsProtocol}//${parsed.host}/api/websocket`;
+
+        ui.connectBtn.disabled = true;
+        try {
+          const candidate = new LabHaConnection(wsUrl, token);
+          await candidate.connect();
+          connection = candidate;
+          bridge = new DomoluxRolesBridge(connection);
+          ui.accessToken.value = "";
+          addLog("success", `connected to ${wsUrl}`);
+          setStatus();
+          await loadContext("initial context");
+        } catch (error) {
+          try {
+            if (connection) connection.close();
+          } catch (_err) {
+            // Ignore cleanup errors.
+          }
+          connection = null;
+          bridge = null;
+          addLog("error", `connection failed — ${describeError(error)}`);
+        }
+        setStatus();
+      }
+
+      async function disconnect() {
+        await unsubscribeLive();
+        if (connection) {
+          try {
+            connection.close();
+          } catch (_err) {
+            // Ignore cleanup errors.
+          }
+        }
+        connection = null;
+        bridge = null;
+        context = null;
+        subscribed = false;
+        renderContext();
+        setStatus();
+        addLog("info", "disconnected");
+      }
+
+      async function sendUpdate() {
+        if (!bridge) return;
+        let payload;
+        try {
+          payload = JSON.parse(ui.updatePayload.value);
+        } catch (error) {
+          showUpdateOutput(`Invalid JSON: ${error.message}`, true);
+          addLog("error", `invalid update JSON — ${error.message}`);
+          return;
+        }
+
+        try {
+          const result = await bridge.updatePermissions(payload);
+          showUpdateOutput(JSON.stringify(result, null, 2));
+          addLog(
+            "success",
+            `permission update succeeded for ${payload.user_id} (policy_revision ${result.policy_revision})`
+          );
+        } catch (error) {
+          if (error instanceof DomoluxBridgeError) {
+            showUpdateOutput(`${error.code}\n${error.message}`, true);
+          } else {
+            showUpdateOutput(describeError(error), true);
+          }
+          addLog("error", `permission update failed — ${describeError(error)}`);
+        }
+      }
+
+      function fillExample(kind) {
+        const examples = {
+          read: { user_id: "", default_access_level: "read" },
+          rule: {
+            user_id: "",
+            default_access_level: "read",
+            set_entity_rules: [
+              {
+                target_type: "entity",
+                target_id: "light.kitchen",
+                access_level: "control",
+              },
+            ],
+          },
+          view: {
+            user_id: "",
+            set_view_rules: [
+              {
+                view_path: "living-room",
+                effect: "allow",
+                access_level: "read",
+              },
+            ],
+          },
+          reset: { user_id: "", reset: true },
+        };
+        if (examples[kind]) {
+          ui.updatePayload.value = JSON.stringify(examples[kind], null, 2);
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // Wiring
+      // ---------------------------------------------------------------------
+
+      ui.haUrl.value =
+        location.protocol === "http:" || location.protocol === "https:"
+          ? location.origin
+          : "";
+
+      ui.connectBtn.addEventListener("click", () => void connect());
+      ui.disconnectBtn.addEventListener("click", () => void disconnect());
+      ui.refreshBtn.addEventListener(
+        "click",
+        () => void loadContext("manual refresh")
+      );
+      ui.subscribeBtn.addEventListener("click", () => void subscribeLive());
+      ui.unsubscribeBtn.addEventListener("click", () => void unsubscribeLive());
+      ui.updateBtn.addEventListener("click", () => void sendUpdate());
+      ui.clearLogBtn.addEventListener("click", () => ui.log.replaceChildren());
+      ui.clearOutputBtn.addEventListener("click", () =>
+        showUpdateOutput("No update sent yet.")
+      );
+      ui.updatePayload.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          void sendUpdate();
+        }
+      });
+      for (const button of document.querySelectorAll("[data-example]")) {
+        button.addEventListener("click", () =>
+          fillExample(button.dataset.example)
+        );
+      }
+
+      window.addEventListener("domolux-lab-disconnected", () => {
+        if (connection) {
+          connection = null;
+          bridge = null;
+          subscription = null;
+          subscribed = false;
+          setStatus();
+          addLog("error", "Home Assistant WebSocket disconnected");
+        }
+      });
+
+      window.addEventListener("pagehide", () => {
+        if (subscription) {
+          void subscription.unsubscribe();
+        }
+        if (connection) {
+          connection.close();
+        }
+      });
+
+      addLog(
+        "info",
+        `ready — bridge ${DOMOLUX_BRIDGE_COMMANDS.CONTEXT_GET} / ${DOMOLUX_BRIDGE_COMMANDS.CONTEXT_SUBSCRIBE} / ${DOMOLUX_BRIDGE_COMMANDS.PERMISSIONS_UPDATE}`
+      );
+      renderContext();
+      setStatus();
+    </script>
+  </body>
+</html>

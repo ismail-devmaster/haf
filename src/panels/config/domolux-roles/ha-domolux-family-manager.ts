@@ -89,11 +89,13 @@ export class HaDomoluxFamilyManager extends LitElement {
   // Permission Dialog States
   @state() private _showPermissionDialog = false;
 
-  @state() private _selectedUserForPermissions: DomoluxFamilyMember | null = null;
+  @state() private _selectedUserForPermissions: DomoluxFamilyMember | null =
+    null;
 
   @state() private _userPermissionSet: UserPermissionSet | null = null;
 
-  @state() private _newDefaultAccessLevel: "none" | "read" | "control" | "" = "none";
+  @state() private _newDefaultAccessLevel: "none" | "read" | "control" | "" =
+    "none";
 
   @state() private _newRuleTargetType: "entity" | "device" | "area" = "entity";
 
@@ -105,13 +107,15 @@ export class HaDomoluxFamilyManager extends LitElement {
 
   @state() private _newViewEffect: "allow" | "deny" = "deny";
 
-  @state() private _evalTargetType: "entity" | "device" | "area" | "view" = "entity";
+  @state() private _evalTargetType: "entity" | "device" | "area" | "view" =
+    "entity";
 
   @state() private _evalTargetId = "";
 
   @state() private _evalResult: EvaluationResult | null = null;
 
-  @state() private _activePermissionTab: "devices" | "dashboards" | "diagnostics" = "devices";
+  @state() private _activePermissionTab:
+    "devices" | "dashboards" | "diagnostics" = "devices";
 
   @state() private _catalogDevices: HouseholdDevice[] = [];
 
@@ -127,13 +131,13 @@ export class HaDomoluxFamilyManager extends LitElement {
 
   @state() private _devicePermissionFilter = "all";
 
-  @state() private _expandedDeviceIds: Set<string> = new Set();
+  @state() private _expandedDeviceIds = new Set<string>();
 
-  @state() private _collapsedAreaNames: Set<string> = new Set();
+  @state() private _collapsedAreaNames = new Set<string>();
 
-  @state() private _expandedDashboardGroupIds: Set<string> = new Set();
+  @state() private _expandedDashboardGroupIds = new Set<string>();
 
-  @state() private _expandedDashboardIds: Set<string> = new Set();
+  @state() private _expandedDashboardIds = new Set<string>();
 
   @state() private _selectedDashboardId = "all";
 
@@ -324,6 +328,92 @@ export class HaDomoluxFamilyManager extends LitElement {
     }
   }
 
+  private _handleMemberAction(e: Event): void {
+    const target = e.target as HTMLElement;
+    const userId = target.dataset.userId;
+    const action = target.dataset.action;
+    const member = this._familyMembers.find((m) => m.user_id === userId);
+    if (!member || !action) return;
+
+    switch (action) {
+      case "toggle-status":
+        this._handleToggleStatus(member);
+        break;
+      case "open-password":
+        this._openPasswordDialog(member);
+        break;
+      case "open-permission":
+        this._openPermissionDialog(member);
+        break;
+      case "open-delete":
+        this._openDeleteDialog(member);
+        break;
+    }
+  }
+
+  private _handlePermissionTabAction(e: Event): void {
+    const target = e.target as HTMLElement;
+    const tab = target.dataset.tab;
+    if (tab) {
+      this._activePermissionTab = tab as
+        "devices" | "dashboards" | "diagnostics";
+    }
+  }
+
+  private _handleDeviceAction(e: Event): void {
+    const target = e.target as HTMLElement;
+    const action = target.dataset.action;
+    const deviceId = target.dataset.deviceId;
+    const level = target.dataset.level;
+    const entityId = target.dataset.entityId;
+
+    if (!deviceId) return;
+
+    const dev = this._catalogDevices.find((d) => d.device_id === deviceId);
+    if (!dev && action !== "set-channel-permission") return;
+
+    switch (action) {
+      case "set-device-permission":
+        if (dev && level) {
+          this._handleSetDevicePermission(
+            dev,
+            level as "none" | "read" | "control"
+          );
+        }
+        break;
+      case "toggle-expand-device":
+        this._toggleExpandDevice(deviceId);
+        break;
+      case "bulk-set-visible-devices":
+        if (level) {
+          this._handleBulkSetVisibleDevices(
+            this._getFilteredDevices(),
+            level as "none" | "read" | "control"
+          );
+        }
+        break;
+      case "set-channels-permission":
+        if (dev && level) {
+          this._handleSelectAllChannels(
+            dev,
+            level as "none" | "read" | "control"
+          );
+        }
+        break;
+      case "set-channel-permission":
+        if (dev && level && entityId) {
+          const ch = dev.channels.find((c) => c.entity_id === entityId);
+          if (ch) {
+            this._handleSetChannelPermission(
+              ch,
+              level as "none" | "read" | "control"
+            );
+          }
+        }
+        break;
+    }
+  }
+
   private _openPasswordDialog(member: DomoluxFamilyMember): void {
     this._selectedUserForPassword = member;
     this._newPassword = "";
@@ -409,8 +499,9 @@ export class HaDomoluxFamilyManager extends LitElement {
     }
   }
 
-
-  private async _openPermissionDialog(member: DomoluxFamilyMember): Promise<void> {
+  private async _openPermissionDialog(
+    member: DomoluxFamilyMember
+  ): Promise<void> {
     if (!this._isFather) {
       return;
     }
@@ -513,7 +604,11 @@ export class HaDomoluxFamilyManager extends LitElement {
     return Array.from(rooms).sort();
   }
 
-  private _getAvailableDomains(): { domain: string; label: string; count: number }[] {
+  private _getAvailableDomains(): {
+    domain: string;
+    label: string;
+    count: number;
+  }[] {
     const domainCounts = new Map<string, number>();
     for (const dev of this._catalogDevices) {
       const d = dev.domain || "other";
@@ -536,7 +631,8 @@ export class HaDomoluxFamilyManager extends LitElement {
     return Array.from(domainCounts.entries())
       .map(([domain, count]) => ({
         domain,
-        label: labelMap[domain] || domain.charAt(0).toUpperCase() + domain.slice(1),
+        label:
+          labelMap[domain] || domain.charAt(0).toUpperCase() + domain.slice(1),
         count,
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
@@ -560,10 +656,16 @@ export class HaDomoluxFamilyManager extends LitElement {
 
   private _getFilteredDevices(): HouseholdDevice[] {
     return this._catalogDevices.filter((dev) => {
-      if (this._deviceRoomFilter !== "all" && dev.area_name !== this._deviceRoomFilter) {
+      if (
+        this._deviceRoomFilter !== "all" &&
+        dev.area_name !== this._deviceRoomFilter
+      ) {
         return false;
       }
-      if (this._deviceDomainFilter !== "all" && dev.domain !== this._deviceDomainFilter) {
+      if (
+        this._deviceDomainFilter !== "all" &&
+        dev.domain !== this._deviceDomainFilter
+      ) {
         return false;
       }
       if (this._devicePermissionFilter !== "all") {
@@ -576,7 +678,9 @@ export class HaDomoluxFamilyManager extends LitElement {
         const query = this._deviceSearchQuery.toLowerCase();
         const matchesName = dev.name.toLowerCase().includes(query);
         const matchesRoom = (dev.area_name || "").toLowerCase().includes(query);
-        const matchesChannel = dev.channels?.some((ch) => ch.name.toLowerCase().includes(query));
+        const matchesChannel = dev.channels?.some((ch) =>
+          ch.name.toLowerCase().includes(query)
+        );
         if (!matchesName && !matchesRoom && !matchesChannel) {
           return false;
         }
@@ -585,7 +689,9 @@ export class HaDomoluxFamilyManager extends LitElement {
     });
   }
 
-  private _getGroupedDevices(filteredDevices: HouseholdDevice[]): { area: string; devices: HouseholdDevice[] }[] {
+  private _getGroupedDevices(
+    filteredDevices: HouseholdDevice[]
+  ): { area: string; devices: HouseholdDevice[] }[] {
     const groups = new Map<string, HouseholdDevice[]>();
     for (const dev of filteredDevices) {
       const area = dev.area_name || "Unassigned";
@@ -635,8 +741,7 @@ export class HaDomoluxFamilyManager extends LitElement {
     const levels = dash.views.map((v) => {
       const vRule = this._userPermissionSet?.view_rules?.[v.view_path];
       return (
-        vRule?.access_level ||
-        (vRule?.effect === "allow" ? "control" : "none")
+        vRule?.access_level || (vRule?.effect === "allow" ? "control" : "none")
       );
     });
     if (levels.every((l) => l === "control")) {
@@ -663,23 +768,34 @@ export class HaDomoluxFamilyManager extends LitElement {
     this._submitting = true;
     this._error = null;
     try {
-      for (const dev of devices) {
-        const res = (await this.hass.callWS({
-          type: "domolux/permission/set_entity_rule",
-          user_id: this._selectedUserForPermissions.user_id,
-          target_type: dev.target_type,
-          target_id: dev.target_id,
-          access_level: accessLevel,
-        })) as any;
+      const userId = this._selectedUserForPermissions.user_id;
+      const results = await Promise.all(
+        devices.map((dev) =>
+          this.hass.callWS({
+            type: "domolux/permission/set_entity_rule",
+            user_id: userId,
+            target_type: dev.target_type,
+            target_id: dev.target_id,
+            access_level: accessLevel,
+          })
+        )
+      );
+      // Use the last successful result for permissions update
+      for (const res of results) {
         if (res?.permissions) {
           this._userPermissionSet = res.permissions;
         }
       }
       this._success = `Updated ${devices.length} devices in area to ${accessLevel}.`;
     } catch (err: any) {
-      this._error = this._parseErrorMessage(err, "Failed to update area devices.");
+      this._error = this._parseErrorMessage(
+        err,
+        "Failed to update area devices."
+      );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -694,14 +810,19 @@ export class HaDomoluxFamilyManager extends LitElement {
     this._submitting = true;
     this._error = null;
     try {
-      for (const dev of devices) {
-        const res = (await this.hass.callWS({
-          type: "domolux/permission/set_entity_rule",
-          user_id: this._selectedUserForPermissions.user_id,
-          target_type: dev.target_type,
-          target_id: dev.target_id,
-          access_level: accessLevel,
-        })) as any;
+      const userId = this._selectedUserForPermissions.user_id;
+      const results = await Promise.all(
+        devices.map((dev) =>
+          this.hass.callWS({
+            type: "domolux/permission/set_entity_rule",
+            user_id: userId,
+            target_type: dev.target_type,
+            target_id: dev.target_id,
+            access_level: accessLevel,
+          })
+        )
+      );
+      for (const res of results) {
         if (res?.permissions) {
           this._userPermissionSet = res.permissions;
         }
@@ -710,7 +831,9 @@ export class HaDomoluxFamilyManager extends LitElement {
     } catch (err: any) {
       this._error = this._parseErrorMessage(err, "Failed to update devices.");
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -726,23 +849,33 @@ export class HaDomoluxFamilyManager extends LitElement {
     this._error = null;
     try {
       const effect = accessLevel === "none" ? "deny" : "allow";
-      for (const v of dash.views) {
-        const res = (await this.hass.callWS({
-          type: "domolux/permission/set_view_rule",
-          user_id: this._selectedUserForPermissions.user_id,
-          view_path: v.view_path,
-          effect,
-          access_level: accessLevel,
-        })) as any;
+      const userId = this._selectedUserForPermissions.user_id;
+      const results = await Promise.all(
+        dash.views.map((v) =>
+          this.hass.callWS({
+            type: "domolux/permission/set_view_rule",
+            user_id: userId,
+            view_path: v.view_path,
+            effect,
+            access_level: accessLevel,
+          })
+        )
+      );
+      for (const res of results) {
         if (res?.permissions) {
           this._userPermissionSet = res.permissions;
         }
       }
       this._success = `All views in '${dash.title}' updated to ${accessLevel}.`;
     } catch (err: any) {
-      this._error = this._parseErrorMessage(err, "Failed to update dashboard views.");
+      this._error = this._parseErrorMessage(
+        err,
+        "Failed to update dashboard views."
+      );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -752,7 +885,9 @@ export class HaDomoluxFamilyManager extends LitElement {
   private _getFilteredDashboards(): DashboardSummary[] {
     let list = this._catalogDashboards;
     if (this._selectedDashboardId !== "all") {
-      list = list.filter((dash) => dash.dashboard_id === this._selectedDashboardId);
+      list = list.filter(
+        (dash) => dash.dashboard_id === this._selectedDashboardId
+      );
     }
     if (this._dashboardSearchQuery.trim()) {
       const q = this._dashboardSearchQuery.toLowerCase();
@@ -850,7 +985,8 @@ export class HaDomoluxFamilyManager extends LitElement {
     if (dev) {
       const devRule = rules.find(
         (r) =>
-          (r.target_type === dev.target_type && r.target_id === dev.target_id) ||
+          (r.target_type === dev.target_type &&
+            r.target_id === dev.target_id) ||
           (r.target_type === "device" && r.target_id === dev.device_id)
       );
       if (devRule) {
@@ -894,9 +1030,12 @@ export class HaDomoluxFamilyManager extends LitElement {
 
       // If single entity device had an explicit entity rule, update that as well so resolver matches UI
       if (!dev.is_multi_entity && dev.primary_entity_id) {
-        const rules = Object.values(this._userPermissionSet?.entity_rules || {});
+        const rules = Object.values(
+          this._userPermissionSet?.entity_rules || {}
+        );
         const entityRule = rules.find(
-          (r) => r.target_type === "entity" && r.target_id === dev.primary_entity_id
+          (r) =>
+            r.target_type === "entity" && r.target_id === dev.primary_entity_id
         );
         if (entityRule && entityRule.access_level !== accessLevel) {
           const res2 = (await this.hass.callWS({
@@ -919,7 +1058,9 @@ export class HaDomoluxFamilyManager extends LitElement {
         "Failed to update device permission."
       );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -954,7 +1095,9 @@ export class HaDomoluxFamilyManager extends LitElement {
         "Failed to update channel permission."
       );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -971,14 +1114,19 @@ export class HaDomoluxFamilyManager extends LitElement {
     this._error = null;
 
     try {
-      for (const ch of dev.channels) {
-        const res = (await this.hass.callWS({
-          type: "domolux/permission/set_entity_rule",
-          user_id: this._selectedUserForPermissions.user_id,
-          target_type: "entity",
-          target_id: ch.entity_id,
-          access_level: accessLevel,
-        })) as any;
+      const userId = this._selectedUserForPermissions.user_id;
+      const results = await Promise.all(
+        dev.channels.map((ch) =>
+          this.hass.callWS({
+            type: "domolux/permission/set_entity_rule",
+            user_id: userId,
+            target_type: "entity",
+            target_id: ch.entity_id,
+            access_level: accessLevel,
+          })
+        )
+      );
+      for (const res of results) {
         if (res?.permissions) {
           this._userPermissionSet = res.permissions;
         }
@@ -990,7 +1138,9 @@ export class HaDomoluxFamilyManager extends LitElement {
         "Failed to update all channels."
       );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -1026,7 +1176,9 @@ export class HaDomoluxFamilyManager extends LitElement {
         "Failed to update view permission."
       );
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -1053,13 +1205,17 @@ export class HaDomoluxFamilyManager extends LitElement {
 
     try {
       if (value === "inherited") {
-        const rules = Object.values(this._userPermissionSet?.entity_rules || {});
+        const rules = Object.values(
+          this._userPermissionSet?.entity_rules || {}
+        );
         const matchingRules = rules.filter(
           (r) => r.target_type === "entity" && r.target_id === entityId
         );
-        for (const rule of matchingRules) {
-          await this._handleRemoveEntityRule(rule.rule_id);
-        }
+        await Promise.all(
+          matchingRules.map((rule) =>
+            this._handleRemoveEntityRule(rule.rule_id)
+          )
+        );
         return;
       }
 
@@ -1076,12 +1232,11 @@ export class HaDomoluxFamilyManager extends LitElement {
       }
       this._success = "Device exception updated successfully.";
     } catch (err: any) {
-      this._error = this._parseErrorMessage(
-        err,
-        "Failed to update exception."
-      );
+      this._error = this._parseErrorMessage(err, "Failed to update exception.");
       if (this._selectedUserForPermissions) {
-        await this._loadUserPermissions(this._selectedUserForPermissions.user_id);
+        await this._loadUserPermissions(
+          this._selectedUserForPermissions.user_id
+        );
       }
     } finally {
       this._submitting = false;
@@ -1133,6 +1288,124 @@ export class HaDomoluxFamilyManager extends LitElement {
         "Failed to load user permissions."
       );
     }
+  }
+
+  private async _handleSetDefaultAccessLevelChange(e: Event): Promise<void> {
+    await this._handleSetDefaultAccessLevel(
+      (e.target as HTMLSelectElement).value as "none" | "read" | "control"
+    );
+  }
+
+  private _handleSetNewRuleTargetType(e: Event): void {
+    this._newRuleTargetType = (e.target as HTMLSelectElement).value as
+      "entity" | "device" | "area";
+  }
+
+  private _handleSetNewRuleTargetId(e: Event): void {
+    this._newRuleTargetId = (e.target as HTMLInputElement).value;
+  }
+
+  private _handleSetNewRuleAccessLevel(e: Event): void {
+    this._newRuleAccessLevel = (e.target as HTMLSelectElement).value as
+      "none" | "read" | "control";
+  }
+
+  private _handleSetNewViewPath(e: Event): void {
+    this._newViewPath = (e.target as HTMLInputElement).value;
+  }
+
+  private _handleSetNewViewEffect(e: Event): void {
+    this._newViewEffect = (e.target as HTMLSelectElement).value as
+      "allow" | "deny";
+  }
+
+  private _handleSetEntityOverrideChange(entityId: string): (e: Event) => void {
+    return (e: Event): void => {
+      this._handleSetEntityOverride(
+        entityId,
+        (e.target as HTMLSelectElement).value
+      );
+    };
+  }
+
+  private _handleDeviceSearchInput(e: Event): void {
+    this._deviceSearchQuery = (e.target as HTMLInputElement).value;
+  }
+
+  private _handleDeviceRoomFilterChange(e: Event): void {
+    this._deviceRoomFilter = (e.target as HTMLSelectElement).value;
+  }
+
+  private _handleDeviceDomainFilterChange(e: Event): void {
+    this._deviceDomainFilter = (e.target as HTMLSelectElement).value;
+  }
+
+  private _handleDevicePermissionFilterChange(e: Event): void {
+    this._devicePermissionFilter = (e.target as HTMLSelectElement).value;
+  }
+
+  private _handleDashboardSelectChange(e: Event): void {
+    this._selectedDashboardId = (e.target as HTMLSelectElement).value;
+  }
+
+  private _handleEvalTargetTypeChange(e: Event): void {
+    this._evalTargetType = (e.target as HTMLSelectElement).value as
+      "entity" | "device" | "area" | "view";
+  }
+
+  private _handleEvalTargetIdInput(e: Event): void {
+    this._evalTargetId = (e.target as HTMLInputElement).value;
+  }
+
+  private _handleDashboardSearchInput(e: Event): void {
+    this._dashboardSearchQuery = (e.target as HTMLInputElement).value;
+  }
+
+  private _clearDashboardSearch(): void {
+    this._dashboardSearchQuery = "";
+    this._selectedDashboardId = "all";
+  }
+
+  private _handleDashboardAction(e: Event): void {
+    const target = e.target as HTMLElement;
+    const action = target.dataset.action;
+    const id = target.dataset.dashboardId;
+
+    switch (action) {
+      case "select-dashboard":
+        if (id) {
+          this._selectedDashboardId = id;
+          this._expandedDashboardGroupIds.add(id);
+        }
+        break;
+      case "toggle-expand-dashboard-group":
+        if (id) {
+          this._toggleExpandDashboardGroup(id);
+        }
+        break;
+      case "clear-dashboard-search":
+        this._dashboardSearchQuery = "";
+        this._selectedDashboardId = "all";
+        break;
+    }
+  }
+
+  private _handleKeydown(e: Event): void {
+    const event = e as KeyboardEvent;
+    const target = e.currentTarget as HTMLElement;
+    const area = target.dataset.area;
+    if (area && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      this._toggleCollapseArea(area);
+    }
+  }
+
+  private _stopEventPropagation(e: Event): void {
+    e.stopPropagation();
+  }
+
+  private _clearDeviceSearch(): void {
+    this._deviceSearchQuery = "";
   }
 
   private async _handleSetDefaultAccessLevel(
@@ -1427,414 +1700,457 @@ export class HaDomoluxFamilyManager extends LitElement {
         </div>
 
         <!-- System Alerts -->
-        ${this._error
-          ? html`<ha-alert
-              alert-type="error"
-              dismissable
-              .localize=${this.hass?.localize}
-              @alert-dismissed-clicked=${this._dismissError}
-            >
-              ${this._error}
-            </ha-alert>`
-          : nothing}
-        ${this._success
-          ? html`<ha-alert
-              alert-type="success"
-              dismissable
-              .localize=${this.hass?.localize}
-              @alert-dismissed-clicked=${this._dismissSuccess}
-            >
-              ${this._success}
-            </ha-alert>`
-          : nothing}
+        ${
+          this._error
+            ? html`<ha-alert
+                alert-type="error"
+                dismissable
+                .localize=${this.hass?.localize}
+                @alert-dismissed-clicked=${this._dismissError}
+              >
+                ${this._error}
+              </ha-alert>`
+            : nothing
+        }
+        ${
+          this._success
+            ? html`<ha-alert
+                alert-type="success"
+                dismissable
+                .localize=${this.hass?.localize}
+                @alert-dismissed-clicked=${this._dismissSuccess}
+              >
+                ${this._success}
+              </ha-alert>`
+            : nothing
+        }
 
         <!-- Family Dashboard Table Card -->
         <ha-card header="Managed Family Members / أفراد العائلة المدارون">
           <div class="card-content">
-            ${this._familyMembers.length === 0
-              ? html`
-                  <div class="empty-state">
-                    <p>
-                      No managed family members found. Click "Add Member" above
-                      to create a family user.
-                    </p>
-                  </div>
-                `
-              : html`
-                  <div class="table-container">
-                    <table class="member-table">
-                      <thead>
-                        <tr>
-                          <th>Member Name / الاسم</th>
-                          <th>Username / اسم المستخدم</th>
-                          <th>Status / الحالة</th>
-                          <th>Managed ID / المعرف</th>
-                          <th>Actions / الإجراءات</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${this._familyMembers.map((member) => {
-                          const isActive = member.status === "ACTIVE";
-                          return html`
-                            <tr>
-                              <td class="name-cell">
-                                <span class="display-name"
-                                  >${member.display_name}</span
-                                >
-                              </td>
-                              <td class="username-cell">@${member.username}</td>
-                              <td class="status-cell">
-                                <span
-                                  class="status-badge ${isActive
-                                    ? "active"
-                                    : "disabled"}"
-                                >
-                                  <ha-svg-icon
-                                    .path=${isActive
-                                      ? mdiAccountCheck
-                                      : mdiAccountLock}
-                                  ></ha-svg-icon>
-                                  ${isActive
-                                    ? "Active / نشط"
-                                    : "Suspended / معلق"}
-                                </span>
-                              </td>
-                              <td class="id-cell">
-                                <code>${member.user_id}</code>
-                              </td>
-                              <td class="actions-cell">
-                                <ha-button
-                                  size="s"
-                                  .disabled=${this._submitting}
-                                  @click=${() =>
-                                    this._handleToggleStatus(member)}
-                                >
-                                  <ha-svg-icon
-                                    .path=${isActive
-                                      ? mdiAccountLock
-                                      : mdiAccountCheck}
-                                    slot="start"
-                                  ></ha-svg-icon>
-                                  ${isActive
-                                    ? "Disable / تعليق"
-                                    : "Enable / تفعيل"}
-                                </ha-button>
-                                <ha-button
-                                  size="s"
-                                  .disabled=${this._submitting}
-                                  @click=${() =>
-                                    this._openPasswordDialog(member)}
-                                >
-                                  <ha-svg-icon
-                                    .path=${mdiKeyVariant}
-                                    slot="start"
-                                  ></ha-svg-icon>
-                                  Password / كلمة السر
-                                </ha-button>
-                                <ha-button
-                                  size="s"
-                                  .disabled=${this._submitting}
-                                  @click=${() =>
-                                    this._openPermissionDialog(member)}
-                                >
-                                  <ha-svg-icon
-                                    .path=${mdiShieldAccount}
-                                    slot="start"
-                                  ></ha-svg-icon>
-                                  Permissions / الصلاحيات
-                                </ha-button>
-                                <ha-button
-                                  size="s"
-                                  class="destructive"
-                                  .disabled=${this._submitting}
-                                  @click=${() =>
-                                    this._openDeleteDialog(member)}
-                                >
-                                  <ha-svg-icon
-                                    .path=${mdiAccountRemove}
-                                    slot="start"
-                                  ></ha-svg-icon>
-                                  Delete / حذف
-                                </ha-button>
-                              </td>
-                            </tr>
-                          `;
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                `}
+            ${
+              this._familyMembers.length === 0
+                ? html`
+                    <div class="empty-state">
+                      <p>
+                        No managed family members found. Click "Add Member"
+                        above to create a family user.
+                      </p>
+                    </div>
+                  `
+                : html`
+                    <div class="table-container">
+                      <table class="member-table">
+                        <thead>
+                          <tr>
+                            <th>Member Name / الاسم</th>
+                            <th>Username / اسم المستخدم</th>
+                            <th>Status / الحالة</th>
+                            <th>Managed ID / المعرف</th>
+                            <th>Actions / الإجراءات</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${this._familyMembers.map((member) => {
+                            const isActive = member.status === "ACTIVE";
+                            return html`
+                              <tr>
+                                <td class="name-cell">
+                                  <span class="display-name"
+                                    >${member.display_name}</span
+                                  >
+                                </td>
+                                <td class="username-cell">
+                                  @${member.username}
+                                </td>
+                                <td class="status-cell">
+                                  <span
+                                    class="status-badge ${
+                                      isActive ? "active" : "disabled"
+                                    }"
+                                  >
+                                    <ha-svg-icon
+                                      .path=${
+                                        isActive
+                                          ? mdiAccountCheck
+                                          : mdiAccountLock
+                                      }
+                                    ></ha-svg-icon>
+                                    ${
+                                      isActive
+                                        ? "Active / نشط"
+                                        : "Suspended / معلق"
+                                    }
+                                  </span>
+                                </td>
+                                <td class="id-cell">
+                                  <code>${member.user_id}</code>
+                                </td>
+                                <td class="actions-cell">
+                                  <ha-button
+                                    size="s"
+                                    .disabled=${this._submitting}
+                                    data-action="toggle-status"
+                                    data-user-id=${member.user_id}
+                                    @click=${this._handleMemberAction}
+                                  >
+                                    <ha-svg-icon
+                                      .path=${
+                                        isActive
+                                          ? mdiAccountLock
+                                          : mdiAccountCheck
+                                      }
+                                      slot="start"
+                                    ></ha-svg-icon>
+                                    ${
+                                      isActive
+                                        ? "Disable / تعليق"
+                                        : "Enable / تفعيل"
+                                    }
+                                  </ha-button>
+                                  <ha-button
+                                    size="s"
+                                    .disabled=${this._submitting}
+                                    data-action="open-password"
+                                    data-user-id=${member.user_id}
+                                    @click=${this._handleMemberAction}
+                                  >
+                                    <ha-svg-icon
+                                      .path=${mdiKeyVariant}
+                                      slot="start"
+                                    ></ha-svg-icon>
+                                    Password / كلمة السر
+                                  </ha-button>
+                                  <ha-button
+                                    size="s"
+                                    .disabled=${this._submitting}
+                                    data-action="open-permission"
+                                    data-user-id=${member.user_id}
+                                    @click=${this._handleMemberAction}
+                                  >
+                                    <ha-svg-icon
+                                      .path=${mdiShieldAccount}
+                                      slot="start"
+                                    ></ha-svg-icon>
+                                    Permissions / الصلاحيات
+                                  </ha-button>
+                                  <ha-button
+                                    size="s"
+                                    class="destructive"
+                                    .disabled=${this._submitting}
+                                    data-action="open-delete"
+                                    data-user-id=${member.user_id}
+                                    @click=${this._handleMemberAction}
+                                  >
+                                    <ha-svg-icon
+                                      .path=${mdiAccountRemove}
+                                      slot="start"
+                                    ></ha-svg-icon>
+                                    Delete / حذف
+                                  </ha-button>
+                                </td>
+                              </tr>
+                            `;
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  `
+            }
           </div>
         </ha-card>
 
         <!-- Create Member Dialog -->
-        ${this._showCreateDialog
-          ? html`
-              <div class="dialog-backdrop">
-                <div class="dialog-box">
-                  <div class="dialog-header">
-                    <h2>Add Family Member / إضافة فرد من العائلة</h2>
-                    <button
-                      class="icon-button"
-                      @click=${this._closeCreateDialog}
-                    >
-                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                    </button>
-                  </div>
-                  <div class="dialog-body">
-                    <div class="form-group">
-                      <label for="create-name"
-                        >Display Name / الاسم المعروض</label
+        ${
+          this._showCreateDialog
+            ? html`
+                <div class="dialog-backdrop">
+                  <div class="dialog-box">
+                    <div class="dialog-header">
+                      <h2>Add Family Member / إضافة فرد من العائلة</h2>
+                      <button
+                        class="icon-button"
+                        @click=${this._closeCreateDialog}
                       >
-                      <input
-                        id="create-name"
-                        type="text"
-                        placeholder="e.g. Child One"
-                        .value=${this._createDisplayName}
-                        @input=${this._handleCreateDisplayNameInput}
-                      />
+                        <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                      </button>
                     </div>
-                    <div class="form-group">
-                      <label for="create-username"
-                        >Username / اسم المستخدم</label
-                      >
-                      <input
-                        id="create-username"
-                        type="text"
-                        placeholder="e.g. child1"
-                        .value=${this._createUsername}
-                        @input=${this._handleCreateUsernameInput}
-                      />
+                    <div class="dialog-body">
+                      <div class="form-group">
+                        <label for="create-name"
+                          >Display Name / الاسم المعروض</label
+                        >
+                        <input
+                          id="create-name"
+                          type="text"
+                          placeholder="e.g. Child One"
+                          .value=${this._createDisplayName}
+                          @input=${this._handleCreateDisplayNameInput}
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label for="create-username"
+                          >Username / اسم المستخدم</label
+                        >
+                        <input
+                          id="create-username"
+                          type="text"
+                          placeholder="e.g. child1"
+                          .value=${this._createUsername}
+                          @input=${this._handleCreateUsernameInput}
+                        />
+                      </div>
+                      <div class="form-group">
+                        <label for="create-password"
+                          >Initial Password / كلمة المرور الأولية</label
+                        >
+                        <input
+                          id="create-password"
+                          type="password"
+                          placeholder="At least 8 characters"
+                          .value=${this._createPassword}
+                          @input=${this._handleCreatePasswordInput}
+                        />
+                        <span class="helper-text"
+                          >Minimum 8 characters required.</span
+                        >
+                      </div>
                     </div>
-                    <div class="form-group">
-                      <label for="create-password"
-                        >Initial Password / كلمة المرور الأولية</label
+                    <div class="dialog-footer">
+                      <ha-button
+                        @click=${this._closeCreateDialog}
+                        .disabled=${this._submitting}
                       >
-                      <input
-                        id="create-password"
-                        type="password"
-                        placeholder="At least 8 characters"
-                        .value=${this._createPassword}
-                        @input=${this._handleCreatePasswordInput}
-                      />
-                      <span class="helper-text"
-                        >Minimum 8 characters required.</span
+                        Cancel / إلغاء
+                      </ha-button>
+                      <ha-button
+                        raised
+                        @click=${this._handleCreateMember}
+                        .disabled=${this._submitting}
                       >
+                        Create Member / إنشاء
+                      </ha-button>
                     </div>
-                  </div>
-                  <div class="dialog-footer">
-                    <ha-button
-                      @click=${this._closeCreateDialog}
-                      .disabled=${this._submitting}
-                    >
-                      Cancel / إلغاء
-                    </ha-button>
-                    <ha-button
-                      raised
-                      @click=${this._handleCreateMember}
-                      .disabled=${this._submitting}
-                    >
-                      Create Member / إنشاء
-                    </ha-button>
                   </div>
                 </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
 
         <!-- Change Password Dialog -->
-        ${this._showPasswordDialog && this._selectedUserForPassword
-          ? html`
-              <div class="dialog-backdrop">
-                <div class="dialog-box">
-                  <div class="dialog-header">
-                    <h2>Change Password / تغيير كلمة المرور</h2>
-                    <button
-                      class="icon-button"
-                      @click=${this._closePasswordDialog}
-                    >
-                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                    </button>
-                  </div>
-                  <div class="dialog-body">
-                    <p class="target-summary">
-                      Target Member:
-                      <strong
-                        >${this._selectedUserForPassword.display_name}</strong
+        ${
+          this._showPasswordDialog && this._selectedUserForPassword
+            ? html`
+                <div class="dialog-backdrop">
+                  <div class="dialog-box">
+                    <div class="dialog-header">
+                      <h2>Change Password / تغيير كلمة المرور</h2>
+                      <button
+                        class="icon-button"
+                        @click=${this._closePasswordDialog}
                       >
-                      (@${this._selectedUserForPassword.username})
-                    </p>
-                    <div class="form-group">
-                      <label for="new-password"
-                        >New Password / كلمة المرور الجديدة</label
+                        <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                      </button>
+                    </div>
+                    <div class="dialog-body">
+                      <p class="target-summary">
+                        Target Member:
+                        <strong
+                          >${this._selectedUserForPassword.display_name}</strong
+                        >
+                        (@${this._selectedUserForPassword.username})
+                      </p>
+                      <div class="form-group">
+                        <label for="new-password"
+                          >New Password / كلمة المرور الجديدة</label
+                        >
+                        <input
+                          id="new-password"
+                          type="password"
+                          placeholder="At least 8 characters"
+                          .value=${this._newPassword}
+                          @input=${this._handleNewPasswordInput}
+                        />
+                        <span class="helper-text"
+                          >Minimum 8 characters required.</span
+                        >
+                      </div>
+                    </div>
+                    <div class="dialog-footer">
+                      <ha-button
+                        @click=${this._closePasswordDialog}
+                        .disabled=${this._submitting}
                       >
-                      <input
-                        id="new-password"
-                        type="password"
-                        placeholder="At least 8 characters"
-                        .value=${this._newPassword}
-                        @input=${this._handleNewPasswordInput}
-                      />
-                      <span class="helper-text"
-                        >Minimum 8 characters required.</span
+                        Cancel / إلغاء
+                      </ha-button>
+                      <ha-button
+                        raised
+                        @click=${this._handleChangePassword}
+                        .disabled=${this._submitting}
                       >
+                        Save Password / حفظ
+                      </ha-button>
                     </div>
                   </div>
-                  <div class="dialog-footer">
-                    <ha-button
-                      @click=${this._closePasswordDialog}
-                      .disabled=${this._submitting}
-                    >
-                      Cancel / إلغاء
-                    </ha-button>
-                    <ha-button
-                      raised
-                      @click=${this._handleChangePassword}
-                      .disabled=${this._submitting}
-                    >
-                      Save Password / حفظ
-                    </ha-button>
-                  </div>
                 </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
 
         <!-- Delete Member Confirmation Dialog -->
-        ${this._showDeleteDialog && this._selectedUserForDelete
-          ? html`
-              <div class="dialog-backdrop">
-                <div class="dialog-box">
-                  <div class="dialog-header">
-                    <h2>Delete Family Member / حذف فرد من العائلة</h2>
-                    <button
-                      class="icon-button"
-                      @click=${this._closeDeleteDialog}
-                    >
-                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                    </button>
-                  </div>
-                  <div class="dialog-body">
-                    <p class="target-summary">
-                      Are you sure you want to delete family member
-                      <strong
-                        >"${this._selectedUserForDelete.display_name}"
-                        (@${this._selectedUserForDelete.username})</strong
-                      >? This action will permanently remove the Home Assistant
-                      user account and cannot be undone.
-                    </p>
-                  </div>
-                  <div class="dialog-footer">
-                    <ha-button
-                      @click=${this._closeDeleteDialog}
-                      .disabled=${this._submitting}
-                    >
-                      Cancel / إلغاء
-                    </ha-button>
-                    <ha-button
-                      raised
-                      class="destructive"
-                      @click=${this._handleConfirmDeleteMember}
-                      .disabled=${this._submitting}
-                    >
-                      Delete Member / حذف
-                    </ha-button>
+        ${
+          this._showDeleteDialog && this._selectedUserForDelete
+            ? html`
+                <div class="dialog-backdrop">
+                  <div class="dialog-box">
+                    <div class="dialog-header">
+                      <h2>Delete Family Member / حذف فرد من العائلة</h2>
+                      <button
+                        class="icon-button"
+                        @click=${this._closeDeleteDialog}
+                      >
+                        <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                      </button>
+                    </div>
+                    <div class="dialog-body">
+                      <p class="target-summary">
+                        Are you sure you want to delete family member
+                        <strong
+                          >"${this._selectedUserForDelete.display_name}"
+                          (@${this._selectedUserForDelete.username})</strong
+                        >? This action will permanently remove the Home
+                        Assistant user account and cannot be undone.
+                      </p>
+                    </div>
+                    <div class="dialog-footer">
+                      <ha-button
+                        @click=${this._closeDeleteDialog}
+                        .disabled=${this._submitting}
+                      >
+                        Cancel / إلغاء
+                      </ha-button>
+                      <ha-button
+                        raised
+                        class="destructive"
+                        @click=${this._handleConfirmDeleteMember}
+                        .disabled=${this._submitting}
+                      >
+                        Delete Member / حذف
+                      </ha-button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
 
         <!-- Permission Management Dialog -->
-        ${this._showPermissionDialog && this._selectedUserForPermissions
-          ? html`
-              <div class="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="perm-dialog-title">
-                <div class="dialog-box dialog-full">
-                  <div class="dialog-header">
-                    <h2 id="perm-dialog-title">
-                      Permissions / الصلاحيات —
-                      ${this._selectedUserForPermissions.display_name}
-                      (@${this._selectedUserForPermissions.username})
-                    </h2>
-                    <button
-                      class="icon-button"
-                      @click=${this._closePermissionDialog}
-                      title="Close dialog"
-                      aria-label="Close dialog"
-                    >
-                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                    </button>
-                  </div>
+        ${
+          this._showPermissionDialog && this._selectedUserForPermissions
+            ? html`
+                <div
+                  class="dialog-backdrop"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="perm-dialog-title"
+                >
+                  <div class="dialog-box dialog-full">
+                    <div class="dialog-header">
+                      <h2 id="perm-dialog-title">
+                        Permissions / الصلاحيات —
+                        ${this._selectedUserForPermissions.display_name}
+                        (@${this._selectedUserForPermissions.username})
+                      </h2>
+                      <button
+                        class="icon-button"
+                        @click=${this._closePermissionDialog}
+                        title="Close dialog"
+                        aria-label="Close dialog"
+                      >
+                        <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                      </button>
+                    </div>
 
-                  <!-- Navigation Tabs: Pinned under header, always visible and accessible -->
-                  <div class="permission-tabs" role="tablist" aria-label="Permission categories">
-                    <button
-                      role="tab"
-                      id="tab-devices"
-                      aria-selected=${this._activePermissionTab === "devices"}
-                      class="tab-btn ${this._activePermissionTab === 'devices' ? 'active' : ''}"
-                      @click=${() => {
-                        this._activePermissionTab = "devices";
-                      }}
+                    <!-- Navigation Tabs: Pinned under header, always visible and accessible -->
+                    <div
+                      class="permission-tabs"
+                      role="tablist"
+                      aria-label="Permission categories"
                     >
-                      <ha-svg-icon .path=${mdiDevices}></ha-svg-icon>
-                      <span>Household devices</span>
-                      <span class="tab-count-badge">${this._catalogDevices.length}</span>
-                    </button>
-                    <button
-                      role="tab"
-                      id="tab-dashboards"
-                      aria-selected=${this._activePermissionTab === "dashboards"}
-                      class="tab-btn ${this._activePermissionTab === 'dashboards' ? 'active' : ''}"
-                      @click=${() => {
-                        this._activePermissionTab = "dashboards";
-                      }}
-                    >
-                      <ha-svg-icon .path=${mdiViewDashboard}></ha-svg-icon>
-                      <span>Dashboards and views</span>
-                      <span class="tab-count-badge">${this._catalogDashboards.length}</span>
-                    </button>
-                    <button
-                      role="tab"
-                      id="tab-diagnostics"
-                      aria-selected=${this._activePermissionTab === "diagnostics"}
-                      class="tab-btn ${this._activePermissionTab === 'diagnostics' ? 'active' : ''}"
-                      @click=${() => {
-                        this._activePermissionTab = "diagnostics";
-                      }}
-                    >
-                      <ha-svg-icon .path=${mdiTune}></ha-svg-icon>
-                      <span>Advanced diagnostics</span>
-                    </button>
-                  </div>
+                      <button
+                        role="tab"
+                        id="tab-devices"
+                        data-action="set-permission-tab"
+                        data-tab="devices"
+                        aria-selected=${this._activePermissionTab === "devices"}
+                        class="tab-btn ${this._activePermissionTab === "devices" ? "active" : ""}"
+                        @click=${this._handlePermissionTabAction}
+                      >
+                        <ha-svg-icon .path=${mdiDevices}></ha-svg-icon>
+                        <span>Household devices</span>
+                        <span class="tab-count-badge"
+                          >${this._catalogDevices.length}</span
+                        >
+                      </button>
+                      <button
+                        role="tab"
+                        id="tab-dashboards"
+                        data-action="set-permission-tab"
+                        data-tab="dashboards"
+                        aria-selected=${this._activePermissionTab === "dashboards"}
+                        class="tab-btn ${this._activePermissionTab === "dashboards" ? "active" : ""}"
+                        @click=${this._handlePermissionTabAction}
+                      >
+                        <ha-svg-icon .path=${mdiViewDashboard}></ha-svg-icon>
+                        <span>Dashboards and views</span>
+                        <span class="tab-count-badge"
+                          >${this._catalogDashboards.length}</span
+                        >
+                      </button>
+                      <button
+                        role="tab"
+                        id="tab-diagnostics"
+                        data-action="set-permission-tab"
+                        data-tab="diagnostics"
+                        aria-selected=${this._activePermissionTab === "diagnostics"}
+                        class="tab-btn ${this._activePermissionTab === "diagnostics" ? "active" : ""}"
+                        @click=${this._handlePermissionTabAction}
+                      >
+                        <ha-svg-icon .path=${mdiTune}></ha-svg-icon>
+                        <span>Advanced diagnostics</span>
+                      </button>
+                    </div>
 
-                  <!-- Controlled scroll container for tab contents -->
-                  <div class="dialog-body" role="tabpanel" tabindex="0">
-                    ${this._activePermissionTab === "devices"
-                      ? this._renderHouseholdDevicesTab()
-                      : this._activePermissionTab === "dashboards"
-                      ? this._renderDashboardsTab()
-                      : this._renderDiagnosticsTab()}
-                  </div>
-                  <div class="dialog-footer">
-                    <ha-button
-                      @click=${this._handleResetPermissions}
-                      .disabled=${this._submitting}
-                      class="destructive"
-                    >
-                      Reset Permissions / إعادة تعيين
-                    </ha-button>
-                    <ha-button
-                      @click=${this._closePermissionDialog}
-                      .disabled=${this._submitting}
-                    >
-                      Close / إغلاق
-                    </ha-button>
+                    <!-- Controlled scroll container for tab contents -->
+                    <div class="dialog-body" role="tabpanel" tabindex="0">
+                      ${
+                        this._activePermissionTab === "devices"
+                          ? this._renderHouseholdDevicesTab()
+                          : this._activePermissionTab === "dashboards"
+                            ? this._renderDashboardsTab()
+                            : this._renderDiagnosticsTab()
+                      }
+                    </div>
+                    <div class="dialog-footer">
+                      <ha-button
+                        @click=${this._handleResetPermissions}
+                        .disabled=${this._submitting}
+                        class="destructive"
+                      >
+                        Reset Permissions / إعادة تعيين
+                      </ha-button>
+                      <ha-button
+                        @click=${this._closePermissionDialog}
+                        .disabled=${this._submitting}
+                      >
+                        Close / إغلاق
+                      </ha-button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
       </div>
     `;
   }
@@ -1854,140 +2170,202 @@ export class HaDomoluxFamilyManager extends LitElement {
           <div class="device-info">
             <div class="device-name-row">
               <span class="device-name" title=${dev.name}>${dev.name}</span>
-              ${dev.area_name
-                ? html`<span class="area-badge">${dev.area_name}</span>`
-                : nothing}
-              ${dev.target_type === "entity"
-                ? html`<span class="standalone-badge">Standalone</span>`
-                : nothing}
-              ${dev.is_multi_entity
-                ? html`<span class="multi-badge">${dev.channels.length} channels</span>`
-                : nothing}
+              ${
+                dev.area_name
+                  ? html`<span class="area-badge">${dev.area_name}</span>`
+                  : nothing
+              }
+              ${
+                dev.target_type === "entity"
+                  ? html`<span class="standalone-badge">Standalone</span>`
+                  : nothing
+              }
+              ${
+                dev.is_multi_entity
+                  ? html`<span class="multi-badge"
+                      >${dev.channels.length} channels</span
+                    >`
+                  : nothing
+              }
             </div>
             <div class="device-meta">
-              ${dev.primary_entity_id
-                ? html`<span class="entity-id-meta">${dev.primary_entity_id}</span> • `
-                : nothing}
+              ${
+                dev.primary_entity_id
+                  ? html`<span class="entity-id-meta"
+                        >${dev.primary_entity_id}</span
+                      >
+                      • `
+                  : nothing
+              }
               Capabilities: ${dev.capabilities.join(", ")}
             </div>
           </div>
           <div class="device-permission-controls">
-            <div class="segmented-control" role="group" aria-label="Device permission for ${dev.name}">
+            <div
+              class="segmented-control"
+              role="group"
+              aria-label="Device permission for ${dev.name}"
+            >
               <button
-                class="seg-btn ${effectiveLevel === 'none' ? 'active-deny' : ''}"
-                @click=${() => this._handleSetDevicePermission(dev, 'none')}
+                class="seg-btn ${effectiveLevel === "none" ? "active-deny" : ""}"
+                data-action="set-device-permission"
+                data-device-id=${dev.device_id}
+                data-level="none"
                 .disabled=${this._submitting}
-                aria-pressed=${effectiveLevel === 'none'}
+                aria-pressed=${effectiveLevel === "none"}
+                @click=${this._handleDeviceAction}
               >
                 Deny
               </button>
               <button
-                class="seg-btn ${effectiveLevel === 'read' ? 'active-read' : ''}"
-                @click=${() => this._handleSetDevicePermission(dev, 'read')}
+                class="seg-btn ${effectiveLevel === "read" ? "active-read" : ""}"
+                data-action="set-device-permission"
+                data-device-id=${dev.device_id}
+                data-level="read"
                 .disabled=${this._submitting}
-                aria-pressed=${effectiveLevel === 'read'}
+                aria-pressed=${effectiveLevel === "read"}
+                @click=${this._handleDeviceAction}
               >
                 Read
               </button>
               <button
-                class="seg-btn ${effectiveLevel === 'control' ? 'active-control' : ''}"
-                @click=${() => this._handleSetDevicePermission(dev, 'control')}
+                class="seg-btn ${effectiveLevel === "control" ? "active-control" : ""}"
+                data-action="set-device-permission"
+                data-device-id=${dev.device_id}
+                data-level="control"
                 .disabled=${this._submitting}
-                aria-pressed=${effectiveLevel === 'control'}
+                aria-pressed=${effectiveLevel === "control"}
+                @click=${this._handleDeviceAction}
               >
                 Control
               </button>
             </div>
-            ${dev.is_multi_entity
-              ? html`
-                  <button
-                    class="icon-button expand-btn"
-                    @click=${() => this._toggleExpandDevice(dev.device_id)}
-                    title="${isExpanded ? 'Collapse' : 'Expand'} ${dev.channels.length} channels"
-                    aria-expanded=${isExpanded}
-                  >
-                    <ha-svg-icon
-                      .path=${isExpanded ? mdiChevronUp : mdiChevronDown}
-                    ></ha-svg-icon>
-                  </button>
-                `
-              : nothing}
+            ${
+              dev.is_multi_entity
+                ? html`
+                    <button
+                      class="icon-button expand-btn"
+                      data-action="toggle-expand-device"
+                      data-device-id=${dev.device_id}
+                      title="${isExpanded ? "Collapse" : "Expand"} ${dev.channels.length} channels"
+                      aria-expanded=${isExpanded}
+                      @click=${this._handleDeviceAction}
+                    >
+                      <ha-svg-icon
+                        .path=${isExpanded ? mdiChevronUp : mdiChevronDown}
+                      ></ha-svg-icon>
+                    </button>
+                  `
+                : nothing
+            }
           </div>
         </div>
-        ${dev.is_multi_entity && isExpanded
-          ? html`
-              <div class="channels-expansion">
-                <div class="channels-header">
-                  <span>Individual channels (${dev.channels.length})</span>
-                  <div class="channels-actions">
-                    <ha-button
-                      size="s"
-                      @click=${() => this._handleSelectAllChannels(dev, 'control')}
-                      .disabled=${this._submitting}
-                    >
-                      Select all control
-                    </ha-button>
-                    <ha-button
-                      size="s"
-                      @click=${() => this._handleSelectAllChannels(dev, 'read')}
-                      .disabled=${this._submitting}
-                    >
-                      Select all read
-                    </ha-button>
-                    <ha-button
-                      size="s"
-                      @click=${() => this._handleSelectAllChannels(dev, 'none')}
-                      .disabled=${this._submitting}
-                    >
-                      Select all deny
-                    </ha-button>
+        ${
+          dev.is_multi_entity && isExpanded
+            ? html`
+                <div class="channels-expansion">
+                  <div class="channels-header">
+                    <span>Individual channels (${dev.channels.length})</span>
+                    <div class="channels-actions">
+                      <ha-button
+                        size="s"
+                        data-action="set-channels-permission"
+                        data-device-id=${dev.device_id}
+                        data-level="control"
+                        .disabled=${this._submitting}
+                        @click=${this._handleDeviceAction}
+                      >
+                        Select all control
+                      </ha-button>
+                      <ha-button
+                        size="s"
+                        data-action="set-channels-permission"
+                        data-device-id=${dev.device_id}
+                        data-level="read"
+                        .disabled=${this._submitting}
+                        @click=${this._handleDeviceAction}
+                      >
+                        Select all read
+                      </ha-button>
+                      <ha-button
+                        size="s"
+                        data-action="set-channels-permission"
+                        data-device-id=${dev.device_id}
+                        data-level="none"
+                        .disabled=${this._submitting}
+                        @click=${this._handleDeviceAction}
+                      >
+                        Select all deny
+                      </ha-button>
+                    </div>
+                  </div>
+                  <div class="channels-list">
+                    ${dev.channels.map((ch) => {
+                      const chLevel = this._getEffectiveChannelLevel(
+                        ch.entity_id,
+                        dev
+                      );
+                      return html`
+                        <div class="channel-row">
+                          <div class="channel-info">
+                            <ha-svg-icon
+                              .path=${this._getDomainIconPath(ch.domain)}
+                            ></ha-svg-icon>
+                            <span class="channel-name">${ch.name}</span>
+                            <span class="channel-entity-id"
+                              >(${ch.entity_id})</span
+                            >
+                          </div>
+                          <div
+                            class="segmented-control small"
+                            role="group"
+                            aria-label="Channel permission for ${ch.name}"
+                          >
+                            <button
+                              class="seg-btn ${chLevel === "none" ? "active-deny" : ""}"
+                              data-action="set-channel-permission"
+                              data-device-id=${dev.device_id}
+                              data-entity-id=${ch.entity_id}
+                              data-level="none"
+                              .disabled=${this._submitting}
+                              aria-pressed=${chLevel === "none"}
+                              @click=${this._handleDeviceAction}
+                            >
+                              Deny
+                            </button>
+                            <button
+                              class="seg-btn ${chLevel === "read" ? "active-read" : ""}"
+                              data-action="set-channel-permission"
+                              data-device-id=${dev.device_id}
+                              data-entity-id=${ch.entity_id}
+                              data-level="read"
+                              .disabled=${this._submitting}
+                              aria-pressed=${chLevel === "read"}
+                              @click=${this._handleDeviceAction}
+                            >
+                              Read
+                            </button>
+                            <button
+                              class="seg-btn ${chLevel === "control" ? "active-control" : ""}"
+                              data-action="set-channel-permission"
+                              data-device-id=${dev.device_id}
+                              data-entity-id=${ch.entity_id}
+                              data-level="control"
+                              .disabled=${this._submitting}
+                              aria-pressed=${chLevel === "control"}
+                              @click=${this._handleDeviceAction}
+                            >
+                              Control
+                            </button>
+                          </div>
+                        </div>
+                      `;
+                    })}
                   </div>
                 </div>
-                <div class="channels-list">
-                  ${dev.channels.map((ch) => {
-                    const chLevel = this._getEffectiveChannelLevel(ch.entity_id, dev);
-                    return html`
-                      <div class="channel-row">
-                        <div class="channel-info">
-                          <ha-svg-icon
-                            .path=${this._getDomainIconPath(ch.domain)}
-                          ></ha-svg-icon>
-                          <span class="channel-name">${ch.name}</span>
-                          <span class="channel-entity-id">(${ch.entity_id})</span>
-                        </div>
-                        <div class="segmented-control small" role="group" aria-label="Channel permission for ${ch.name}">
-                          <button
-                            class="seg-btn ${chLevel === 'none' ? 'active-deny' : ''}"
-                            @click=${() => this._handleSetChannelPermission(ch, 'none')}
-                            .disabled=${this._submitting}
-                            aria-pressed=${chLevel === 'none'}
-                          >
-                            Deny
-                          </button>
-                          <button
-                            class="seg-btn ${chLevel === 'read' ? 'active-read' : ''}"
-                            @click=${() => this._handleSetChannelPermission(ch, 'read')}
-                            .disabled=${this._submitting}
-                            aria-pressed=${chLevel === 'read'}
-                          >
-                            Read
-                          </button>
-                          <button
-                            class="seg-btn ${chLevel === 'control' ? 'active-control' : ''}"
-                            @click=${() => this._handleSetChannelPermission(ch, 'control')}
-                            .disabled=${this._submitting}
-                            aria-pressed=${chLevel === 'control'}
-                          >
-                            Control
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  })}
-                </div>
-              </div>
-            `
-          : nothing}
+              `
+            : nothing
+        }
       </div>
     `;
   }
@@ -2016,61 +2394,69 @@ export class HaDomoluxFamilyManager extends LitElement {
               type="text"
               placeholder="Search devices by name, area, ID..."
               .value=${this._deviceSearchQuery}
-              @input=${(e: Event) => {
-                this._deviceSearchQuery = (e.target as HTMLInputElement).value;
-              }}
+              @input=${this._handleDeviceSearchInput}
             />
-            ${this._deviceSearchQuery
-              ? html`
-                  <button
-                    class="clear-input-btn"
-                    @click=${() => {
-                      this._deviceSearchQuery = "";
-                    }}
-                    title="Clear search"
-                  >
-                    <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                  </button>
-                `
-              : nothing}
+            ${
+              this._deviceSearchQuery
+                ? html`
+                    <button
+                      class="clear-input-btn"
+                      @click=${this._clearDeviceSearch}
+                      title="Clear search"
+                    >
+                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                    </button>
+                  `
+                : nothing
+            }
           </div>
           <div class="toolbar-counts">
             <span class="count-pill">
               ${filteredDevices.length} / ${this._catalogDevices.length} devices
             </span>
-            ${filteredDevices.length > 0
-              ? html`
-                  <div class="bulk-visible-actions">
-                    <button
-                      class="bulk-action-btn bulk-control"
-                      @click=${() => this._handleBulkSetVisibleDevices(filteredDevices, 'control')}
-                      .disabled=${this._submitting}
-                      title="Set all ${filteredDevices.length} visible devices to Control"
-                    >
-                      <ha-svg-icon .path=${mdiCheckAll}></ha-svg-icon>
-                      <span>All Control</span>
-                    </button>
-                    <button
-                      class="bulk-action-btn bulk-read"
-                      @click=${() => this._handleBulkSetVisibleDevices(filteredDevices, 'read')}
-                      .disabled=${this._submitting}
-                      title="Set all ${filteredDevices.length} visible devices to Read"
-                    >
-                      <ha-svg-icon .path=${mdiEyeOutline}></ha-svg-icon>
-                      <span>All Read</span>
-                    </button>
-                    <button
-                      class="bulk-action-btn bulk-deny"
-                      @click=${() => this._handleBulkSetVisibleDevices(filteredDevices, 'none')}
-                      .disabled=${this._submitting}
-                      title="Set all ${filteredDevices.length} visible devices to Deny"
-                    >
-                      <ha-svg-icon .path=${mdiMinusCircleOutline}></ha-svg-icon>
-                      <span>All Deny</span>
-                    </button>
-                  </div>
-                `
-              : nothing}
+            ${
+              filteredDevices.length > 0
+                ? html`
+                    <div class="bulk-visible-actions">
+                      <button
+                        class="bulk-action-btn bulk-control"
+                        data-action="bulk-set-visible-devices"
+                        data-level="control"
+                        .disabled=${this._submitting}
+                        title="Set all ${filteredDevices.length} visible devices to Control"
+                        @click=${this._handleDeviceAction}
+                      >
+                        <ha-svg-icon .path=${mdiCheckAll}></ha-svg-icon>
+                        <span>All Control</span>
+                      </button>
+                      <button
+                        class="bulk-action-btn bulk-read"
+                        data-action="bulk-set-visible-devices"
+                        data-level="read"
+                        .disabled=${this._submitting}
+                        title="Set all ${filteredDevices.length} visible devices to Read"
+                        @click=${this._handleDeviceAction}
+                      >
+                        <ha-svg-icon .path=${mdiEyeOutline}></ha-svg-icon>
+                        <span>All Read</span>
+                      </button>
+                      <button
+                        class="bulk-action-btn bulk-deny"
+                        data-action="bulk-set-visible-devices"
+                        data-level="none"
+                        .disabled=${this._submitting}
+                        title="Set all ${filteredDevices.length} visible devices to Deny"
+                        @click=${this._handleDeviceAction}
+                      >
+                        <ha-svg-icon
+                          .path=${mdiMinusCircleOutline}
+                        ></ha-svg-icon>
+                        <span>All Deny</span>
+                      </button>
+                    </div>
+                  `
+                : nothing
+            }
           </div>
         </div>
 
@@ -2079,9 +2465,7 @@ export class HaDomoluxFamilyManager extends LitElement {
             <label>Room:</label>
             <select
               .value=${this._deviceRoomFilter}
-              @change=${(e: Event) => {
-                this._deviceRoomFilter = (e.target as HTMLSelectElement).value;
-              }}
+              @change=${this._handleDeviceRoomFilterChange}
             >
               <option value="all">All rooms (${availableRooms.length})</option>
               ${availableRooms.map(
@@ -2094,13 +2478,14 @@ export class HaDomoluxFamilyManager extends LitElement {
             <label>Category:</label>
             <select
               .value=${this._deviceDomainFilter}
-              @change=${(e: Event) => {
-                this._deviceDomainFilter = (e.target as HTMLSelectElement).value;
-              }}
+              @change=${this._handleDeviceDomainFilterChange}
             >
               <option value="all">All categories</option>
               ${availableDomains.map(
-                (d) => html`<option value=${d.domain}>${d.label} (${d.count})</option>`
+                (d) =>
+                  html`<option value=${d.domain}>
+                    ${d.label} (${d.count})
+                  </option>`
               )}
             </select>
           </div>
@@ -2109,9 +2494,7 @@ export class HaDomoluxFamilyManager extends LitElement {
             <label>Permission:</label>
             <select
               .value=${this._devicePermissionFilter}
-              @change=${(e: Event) => {
-                this._devicePermissionFilter = (e.target as HTMLSelectElement).value;
-              }}
+              @change=${this._handleDevicePermissionFilterChange}
             >
               <option value="all">All permissions</option>
               <option value="control">Control only</option>
@@ -2120,107 +2503,129 @@ export class HaDomoluxFamilyManager extends LitElement {
             </select>
           </div>
 
-          ${this._hasActiveDeviceFilters
-            ? html`
-                <button
-                  class="clear-filters-btn"
-                  @click=${this._clearDeviceFilters}
-                  title="Reset all filters"
-                >
-                  <ha-svg-icon .path=${mdiFilterRemoveOutline}></ha-svg-icon>
-                  <span>Clear filters</span>
-                </button>
-              `
-            : nothing}
+          ${
+            this._hasActiveDeviceFilters
+              ? html`
+                  <button
+                    class="clear-filters-btn"
+                    @click=${this._clearDeviceFilters}
+                    title="Reset all filters"
+                  >
+                    <ha-svg-icon .path=${mdiFilterRemoveOutline}></ha-svg-icon>
+                    <span>Clear filters</span>
+                  </button>
+                `
+              : nothing
+          }
         </div>
       </div>
 
-      ${filteredDevices.length === 0
-        ? html`
-            <div class="empty-state">
-              <p>
-                ${this._catalogDevices.length === 0
-                  ? "No household devices found."
-                  : "No household devices match the selected filters."}
-              </p>
-              ${this._hasActiveDeviceFilters
-                ? html`
-                    <button class="link-btn" @click=${this._clearDeviceFilters}>
-                      Reset filters
-                    </button>
-                  `
-                : nothing}
-            </div>
-          `
-        : html`
-            <div class="device-list">
-              ${grouped.map((group) => {
-                const isAreaCollapsed = this._collapsedAreaNames.has(group.area);
-                return html`
-                  <div class="area-group">
-                    <div
-                      class="area-group-header"
-                      @click=${() => this._toggleCollapseArea(group.area)}
-                      role="button"
-                      tabindex="0"
-                      aria-expanded=${!isAreaCollapsed}
-                      @keydown=${(e: KeyboardEvent) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          this._toggleCollapseArea(group.area);
-                        }
-                      }}
-                    >
-                      <ha-svg-icon
-                        .path=${isAreaCollapsed ? mdiChevronDown : mdiChevronUp}
-                        class="area-chevron"
-                      ></ha-svg-icon>
-                      <span class="area-group-title">${group.area}</span>
-                      <span class="area-group-count">
-                        ${group.devices.length} ${group.devices.length === 1 ? 'device' : 'devices'}
-                      </span>
+      ${
+        filteredDevices.length === 0
+          ? html`
+              <div class="empty-state">
+                <p>
+                  ${
+                    this._catalogDevices.length === 0
+                      ? "No household devices found."
+                      : "No household devices match the selected filters."
+                  }
+                </p>
+                ${
+                  this._hasActiveDeviceFilters
+                    ? html`
+                        <button
+                          class="link-btn"
+                          @click=${this._clearDeviceFilters}
+                        >
+                          Reset filters
+                        </button>
+                      `
+                    : nothing
+                }
+              </div>
+            `
+          : html`
+              <div class="device-list">
+                ${grouped.map((group) => {
+                  const isAreaCollapsed = this._collapsedAreaNames.has(
+                    group.area
+                  );
+                  return html`
+                    <div class="area-group">
                       <div
-                        class="area-group-actions"
-                        @click=${(e: Event) => e.stopPropagation()}
+                        class="area-group-header"
+                        data-action="toggle-collapse-area"
+                        data-area=${group.area}
+                        role="button"
+                        tabindex="0"
+                        aria-expanded=${!isAreaCollapsed}
+                        @keydown=${this._handleKeydown}
+                        @click=${this._handleDeviceAction}
                       >
-                        <button
-                          class="mini-action-btn"
-                          @click=${() => this._handleBulkSetAreaDevices(group.devices, 'control')}
-                          .disabled=${this._submitting}
-                          title="Set all devices in ${group.area} to Control"
+                        <ha-svg-icon
+                          .path=${isAreaCollapsed ? mdiChevronDown : mdiChevronUp}
+                          class="area-chevron"
+                        ></ha-svg-icon>
+                        <span class="area-group-title">${group.area}</span>
+                        <span class="area-group-count">
+                          ${group.devices.length}
+                          ${group.devices.length === 1 ? "device" : "devices"}
+                        </span>
+                        <div
+                          class="area-group-actions"
+                          @click=${this._stopEventPropagation}
                         >
-                          All Control
-                        </button>
-                        <button
-                          class="mini-action-btn action-read"
-                          @click=${() => this._handleBulkSetAreaDevices(group.devices, 'read')}
-                          .disabled=${this._submitting}
-                          title="Set all devices in ${group.area} to Read"
-                        >
-                          All Read
-                        </button>
-                        <button
-                          class="mini-action-btn"
-                          @click=${() => this._handleBulkSetAreaDevices(group.devices, 'none')}
-                          .disabled=${this._submitting}
-                          title="Set all devices in ${group.area} to Deny"
-                        >
-                          All Deny
-                        </button>
+                          <button
+                            class="mini-action-btn"
+                            data-action="bulk-set-area-devices"
+                            data-area=${group.area}
+                            data-level="control"
+                            .disabled=${this._submitting}
+                            title="Set all devices in ${group.area} to Control"
+                            @click=${this._handleDeviceAction}
+                          >
+                            All Control
+                          </button>
+                          <button
+                            class="mini-action-btn action-read"
+                            data-action="bulk-set-area-devices"
+                            data-area=${group.area}
+                            data-level="read"
+                            .disabled=${this._submitting}
+                            title="Set all devices in ${group.area} to Read"
+                            @click=${this._handleDeviceAction}
+                          >
+                            All Read
+                          </button>
+                          <button
+                            class="mini-action-btn"
+                            data-action="bulk-set-area-devices"
+                            data-area=${group.area}
+                            data-level="none"
+                            .disabled=${this._submitting}
+                            title="Set all devices in ${group.area} to Deny"
+                            @click=${this._handleDeviceAction}
+                          >
+                            All Deny
+                          </button>
+                        </div>
                       </div>
+                      ${
+                        !isAreaCollapsed
+                          ? html`
+                              <div class="area-device-items">
+                                ${group.devices.map((dev) => this._renderDeviceCard(dev))}
+                              </div>
+                            `
+                          : nothing
+                      }
                     </div>
-                    ${!isAreaCollapsed
-                      ? html`
-                          <div class="area-device-items">
-                            ${group.devices.map((dev) => this._renderDeviceCard(dev))}
-                          </div>
-                        `
-                      : nothing}
-                  </div>
-                `;
-              })}
-            </div>
-          `}
+                  `;
+                })}
+              </div>
+            `
+      }
     `;
   }
 
@@ -2253,31 +2658,27 @@ export class HaDomoluxFamilyManager extends LitElement {
               type="text"
               placeholder="Search dashboards and views..."
               .value=${this._dashboardSearchQuery}
-              @input=${(e: Event) => {
-                this._dashboardSearchQuery = (e.target as HTMLInputElement).value;
-              }}
+              @input=${this._handleDashboardSearchInput}
             />
-            ${this._dashboardSearchQuery
-              ? html`
-                  <button
-                    class="clear-input-btn"
-                    @click=${() => {
-                      this._dashboardSearchQuery = "";
-                    }}
-                    title="Clear search"
-                  >
-                    <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
-                  </button>
-                `
-              : nothing}
+            ${
+              this._dashboardSearchQuery
+                ? html`
+                    <button
+                      class="clear-input-btn"
+                      @click=${this._clearDashboardSearch}
+                      title="Clear search"
+                    >
+                      <ha-svg-icon .path=${mdiClose}></ha-svg-icon>
+                    </button>
+                  `
+                : nothing
+            }
           </div>
           <div class="room-filter dashboard-select-container">
             <select
               class="dashboard-select"
               .value=${this._selectedDashboardId}
-              @change=${(e: Event) => {
-                this._selectedDashboardId = (e.target as HTMLSelectElement).value;
-              }}
+              @change=${this._handleDashboardSelectChange}
             >
               <option value="all">
                 All dashboards (${this._catalogDashboards.length})
@@ -2294,10 +2695,10 @@ export class HaDomoluxFamilyManager extends LitElement {
 
         <div class="dashboard-selector-chips">
           <button
-            class="dash-chip ${this._selectedDashboardId === 'all' ? 'active' : ''}"
-            @click=${() => {
-              this._selectedDashboardId = "all";
-            }}
+            class="dash-chip ${this._selectedDashboardId === "all" ? "active" : ""}"
+            data-action="select-dashboard"
+            data-dashboard-id="all"
+            @click=${this._handleDashboardAction}
           >
             <ha-svg-icon .path=${mdiLayersOutline}></ha-svg-icon>
             <span>All dashboards</span>
@@ -2306,13 +2707,10 @@ export class HaDomoluxFamilyManager extends LitElement {
           ${this._catalogDashboards.map(
             (dash) => html`
               <button
-                class="dash-chip ${this._selectedDashboardId === dash.dashboard_id ? 'active' : ''}"
-                @click=${() => {
-                  this._selectedDashboardId = dash.dashboard_id;
-                  const next = new Set(this._expandedDashboardGroupIds);
-                  next.add(dash.dashboard_id);
-                  this._expandedDashboardGroupIds = next;
-                }}
+                class="dash-chip ${this._selectedDashboardId === dash.dashboard_id ? "active" : ""}"
+                data-action="select-dashboard"
+                data-dashboard-id=${dash.dashboard_id}
+                @click=${this._handleDashboardAction}
               >
                 <ha-svg-icon .path=${mdiViewDashboard}></ha-svg-icon>
                 <span>${dash.title}</span>
@@ -2323,210 +2721,266 @@ export class HaDomoluxFamilyManager extends LitElement {
         </div>
       </div>
 
-      ${filteredDashboards.length === 0
-        ? html`
-            <div class="empty-state">
-              <p>No dashboards match the selected search or filter.</p>
-              ${this._dashboardSearchQuery || this._selectedDashboardId !== 'all'
-                ? html`
-                    <button
-                      class="link-btn"
-                      @click=${() => {
-                        this._dashboardSearchQuery = "";
-                        this._selectedDashboardId = "all";
-                      }}
-                    >
-                      Show all dashboards
-                    </button>
-                  `
-                : nothing}
-            </div>
-          `
-        : html`
-            <div class="dashboards-list">
-              ${filteredDashboards.map((dash) => {
-                const isGroupExpanded =
-                  this._selectedDashboardId === dash.dashboard_id ||
-                  this._dashboardSearchQuery.trim() !== "" ||
-                  this._expandedDashboardGroupIds.has(dash.dashboard_id);
-                const summary = this._getDashboardPermissionSummary(dash);
+      ${
+        filteredDashboards.length === 0
+          ? html`
+              <div class="empty-state">
+                <p>No dashboards match the selected search or filter.</p>
+                ${
+                  this._dashboardSearchQuery ||
+                  this._selectedDashboardId !== "all"
+                    ? html`
+                        <button
+                          class="link-btn"
+                          data-action="clear-dashboard-search"
+                          @click=${this._handleDashboardAction}
+                        >
+                          Show all dashboards
+                        </button>
+                      `
+                    : nothing
+                }
+              </div>
+            `
+          : html`
+              <div class="dashboards-list">
+                ${filteredDashboards.map((dash) => {
+                  const isGroupExpanded =
+                    this._selectedDashboardId === dash.dashboard_id ||
+                    this._dashboardSearchQuery.trim() !== "" ||
+                    this._expandedDashboardGroupIds.has(dash.dashboard_id);
+                  const summary = this._getDashboardPermissionSummary(dash);
 
-                return html`
-                  <div
-                    class="dashboard-block ${isGroupExpanded ? 'expanded' : 'collapsed'}"
-                    data-dashboard-id=${dash.dashboard_id}
-                  >
+                  return html`
                     <div
-                      class="dashboard-header-row ${this._selectedDashboardId === dash.dashboard_id ? 'selected-focus' : ''}"
-                      @click=${() => this._toggleExpandDashboardGroup(dash.dashboard_id)}
-                      role="button"
-                      tabindex="0"
-                      aria-expanded=${isGroupExpanded}
-                      @keydown=${(e: KeyboardEvent) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          this._toggleExpandDashboardGroup(dash.dashboard_id);
-                        }
-                      }}
+                      class="dashboard-block ${isGroupExpanded ? "expanded" : "collapsed"}"
+                      data-dashboard-id=${dash.dashboard_id}
                     >
-                      <ha-svg-icon
-                        .path=${isGroupExpanded ? mdiChevronUp : mdiChevronDown}
-                        class="dash-chevron"
-                      ></ha-svg-icon>
-                      <div class="dashboard-title-info">
-                        <ha-svg-icon .path=${mdiLayersOutline}></ha-svg-icon>
-                        <h3>${dash.title}</h3>
-                        <span class="views-count-badge">
-                          ${dash.views.length} ${dash.views.length === 1 ? 'view' : 'views'}
-                        </span>
-                        <span class="permission-summary-badge summary-${summary.level}">
-                          ${summary.label}
-                        </span>
-                      </div>
                       <div
-                        class="dashboard-bulk-actions"
-                        @click=${(e: Event) => e.stopPropagation()}
+                        class="dashboard-header-row ${this._selectedDashboardId === dash.dashboard_id ? "selected-focus" : ""}"
+                        data-action="toggle-expand-dashboard-group"
+                        data-dashboard-id=${dash.dashboard_id}
+                        role="button"
+                        tabindex="0"
+                        aria-expanded=${isGroupExpanded}
+                        @keydown=${this._handleKeydown}
+                        @click=${this._handleDashboardAction}
                       >
-                        <button
-                          class="mini-action-btn action-control"
-                          @click=${() => this._handleBulkSetDashboardViews(dash, 'control')}
-                          .disabled=${this._submitting}
-                          title="Set all views in '${dash.title}' to Control"
+                        <ha-svg-icon
+                          .path=${isGroupExpanded ? mdiChevronUp : mdiChevronDown}
+                          class="dash-chevron"
+                        ></ha-svg-icon>
+                        <div class="dashboard-title-info">
+                          <ha-svg-icon .path=${mdiLayersOutline}></ha-svg-icon>
+                          <h3>${dash.title}</h3>
+                          <span class="views-count-badge">
+                            ${dash.views.length}
+                            ${dash.views.length === 1 ? "view" : "views"}
+                          </span>
+                          <span
+                            class="permission-summary-badge summary-${summary.level}"
+                          >
+                            ${summary.label}
+                          </span>
+                        </div>
+                        <div
+                          class="dashboard-bulk-actions"
+                          @click=${this._stopEventPropagation}
                         >
-                          All Control
-                        </button>
-                        <button
-                          class="mini-action-btn action-read"
-                          @click=${() => this._handleBulkSetDashboardViews(dash, 'read')}
-                          .disabled=${this._submitting}
-                          title="Set all views in '${dash.title}' to Read"
-                        >
-                          All Read
-                        </button>
-                        <button
-                          class="mini-action-btn action-deny"
-                          @click=${() => this._handleBulkSetDashboardViews(dash, 'none')}
-                          .disabled=${this._submitting}
-                          title="Set all views in '${dash.title}' to Deny"
-                        >
-                          All Deny
-                        </button>
+                          <button
+                            class="mini-action-btn action-control"
+                            data-action="bulk-set-dashboard-views"
+                            data-dashboard-id=${dash.dashboard_id}
+                            data-level="control"
+                            .disabled=${this._submitting}
+                            title="Set all views in '${dash.title}' to Control"
+                            @click=${this._handleDashboardAction}
+                          >
+                            All Control
+                          </button>
+                          <button
+                            class="mini-action-btn action-read"
+                            data-action="bulk-set-dashboard-views"
+                            data-dashboard-id=${dash.dashboard_id}
+                            data-level="read"
+                            .disabled=${this._submitting}
+                            title="Set all views in '${dash.title}' to Read"
+                            @click=${this._handleDashboardAction}
+                          >
+                            All Read
+                          </button>
+                          <button
+                            class="mini-action-btn action-deny"
+                            data-action="bulk-set-dashboard-views"
+                            data-dashboard-id=${dash.dashboard_id}
+                            data-level="none"
+                            .disabled=${this._submitting}
+                            title="Set all views in '${dash.title}' to Deny"
+                            @click=${this._handleDashboardAction}
+                          >
+                            All Deny
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <div class="views-grid" ?hidden=${!isGroupExpanded}>
-                      ${dash.views.map((v) => {
-                        const vRule = this._userPermissionSet?.view_rules?.[v.view_path];
-                        const vEffect =
-                          vRule?.access_level ||
-                          (vRule?.effect === "allow" ? "control" : "none");
-                        const isEntitiesExpanded = this._expandedDashboardIds.has(v.view_path);
+                      <div class="views-grid" ?hidden=${!isGroupExpanded}>
+                        ${dash.views.map((v) => {
+                          const vRule =
+                            this._userPermissionSet?.view_rules?.[v.view_path];
+                          const vEffect =
+                            vRule?.access_level ||
+                            (vRule?.effect === "allow" ? "control" : "none");
+                          const isEntitiesExpanded =
+                            this._expandedDashboardIds.has(v.view_path);
 
-                        return html`
-                          <div class="view-card" data-view-path=${v.view_path}>
-                            <div class="view-card-header">
-                              <div class="view-title-row">
-                                <ha-svg-icon .path=${mdiViewDashboard}></ha-svg-icon>
-                                <div class="view-title-wrap">
-                                  <span class="view-title">${v.title}</span>
-                                  <span class="view-path-meta">${v.view_path}</span>
+                          return html`
+                            <div
+                              class="view-card"
+                              data-view-path=${v.view_path}
+                            >
+                              <div class="view-card-header">
+                                <div class="view-title-row">
+                                  <ha-svg-icon
+                                    .path=${mdiViewDashboard}
+                                  ></ha-svg-icon>
+                                  <div class="view-title-wrap">
+                                    <span class="view-title">${v.title}</span>
+                                    <span class="view-path-meta"
+                                      >${v.view_path}</span
+                                    >
+                                  </div>
+                                </div>
+                                <div
+                                  class="segmented-control"
+                                  role="group"
+                                  aria-label="View permission for ${v.title}"
+                                >
+                                  <button
+                                    class="seg-btn ${vEffect === "none" ? "active-deny" : ""}"
+                                    data-action="set-view-rule-direct"
+                                    data-view-path=${v.view_path}
+                                    data-level="none"
+                                    .disabled=${this._submitting}
+                                    aria-pressed=${vEffect === "none"}
+                                    @click=${this._handleViewAction}
+                                  >
+                                    Deny
+                                  </button>
+                                  <button
+                                    class="seg-btn ${vEffect === "read" ? "active-read" : ""}"
+                                    data-action="set-view-rule-direct"
+                                    data-view-path=${v.view_path}
+                                    data-level="read"
+                                    .disabled=${this._submitting}
+                                    aria-pressed=${vEffect === "read"}
+                                    @click=${this._handleViewAction}
+                                  >
+                                    Read
+                                  </button>
+                                  <button
+                                    class="seg-btn ${vEffect === "control" ? "active-control" : ""}"
+                                    data-action="set-view-rule-direct"
+                                    data-view-path=${v.view_path}
+                                    data-level="control"
+                                    .disabled=${this._submitting}
+                                    aria-pressed=${vEffect === "control"}
+                                    @click=${this._handleViewAction}
+                                  >
+                                    Control
+                                  </button>
                                 </div>
                               </div>
-                              <div class="segmented-control" role="group" aria-label="View permission for ${v.title}">
-                                <button
-                                  class="seg-btn ${vEffect === 'none' ? 'active-deny' : ''}"
-                                  @click=${() => this._handleSetViewRuleDirect(v.view_path, 'none')}
-                                  .disabled=${this._submitting}
-                                  aria-pressed=${vEffect === 'none'}
-                                >
-                                  Deny
-                                </button>
-                                <button
-                                  class="seg-btn ${vEffect === 'read' ? 'active-read' : ''}"
-                                  @click=${() => this._handleSetViewRuleDirect(v.view_path, 'read')}
-                                  .disabled=${this._submitting}
-                                  aria-pressed=${vEffect === 'read'}
-                                >
-                                  Read
-                                </button>
-                                <button
-                                  class="seg-btn ${vEffect === 'control' ? 'active-control' : ''}"
-                                  @click=${() => this._handleSetViewRuleDirect(v.view_path, 'control')}
-                                  .disabled=${this._submitting}
-                                  aria-pressed=${vEffect === 'control'}
-                                >
-                                  Control
-                                </button>
-                              </div>
-                            </div>
 
-                            ${v.entities.length > 0
-                              ? html`
-                                  <div class="view-entities-section">
-                                    <button
-                                      class="expand-entities-toggle"
-                                      @click=${() => this._toggleExpandDashboard(v.view_path)}
-                                      aria-expanded=${isEntitiesExpanded}
-                                    >
-                                      <ha-svg-icon
-                                        .path=${isEntitiesExpanded ? mdiChevronUp : mdiChevronDown}
-                                      ></ha-svg-icon>
-                                      <span>
-                                        ${v.entities.length} referenced ${v.entities.length === 1 ? 'device / entity' : 'devices / entities'}
-                                      </span>
-                                    </button>
-                                    ${isEntitiesExpanded
-                                      ? html`
-                                          <div class="view-entities-list">
-                                            ${v.entities.map((eid) => {
-                                              const overrideLevel = this._getExplicitEntityOverrideLevel(eid);
-                                              return html`
-                                                <div class="view-entity-item">
-                                                  <span class="view-entity-name" title=${eid}>
-                                                    ${this._lookupDeviceOrEntityName(eid)}
-                                                  </span>
-                                                  <div class="override-selector">
-                                                    <select
-                                                      .value=${overrideLevel || 'inherited'}
-                                                      @change=${(e: Event) =>
-                                                        this._handleSetEntityOverride(
-                                                          eid,
-                                                          (e.target as HTMLSelectElement).value
-                                                        )}
-                                                      .disabled=${this._submitting}
-                                                    >
-                                                      <option value="inherited">
-                                                        Inherited (${vEffect})
-                                                      </option>
-                                                      <option value="none">
-                                                        Explicit deny
-                                                      </option>
-                                                      <option value="read">
-                                                        Explicit read
-                                                      </option>
-                                                      <option value="control">
-                                                        Explicit control
-                                                      </option>
-                                                    </select>
-                                                  </div>
+                              ${
+                                v.entities.length > 0
+                                  ? html`
+                                      <div class="view-entities-section">
+                                        <button
+                                          class="expand-entities-toggle"
+                                          data-action="toggle-expand-dashboard"
+                                          data-view-path=${v.view_path}
+                                          aria-expanded=${isEntitiesExpanded}
+                                          @click=${this._handleViewAction}
+                                        >
+                                          <ha-svg-icon
+                                            .path=${isEntitiesExpanded ? mdiChevronUp : mdiChevronDown}
+                                          ></ha-svg-icon>
+                                          <span>
+                                            ${v.entities.length} referenced
+                                            ${v.entities.length === 1 ? "device / entity" : "devices / entities"}
+                                          </span>
+                                        </button>
+                                        ${
+                                          isEntitiesExpanded
+                                            ? html`
+                                                <div class="view-entities-list">
+                                                  ${v.entities.map((eid) => {
+                                                    const overrideLevel =
+                                                      this._getExplicitEntityOverrideLevel(
+                                                        eid
+                                                      );
+                                                    return html`
+                                                      <div
+                                                        class="view-entity-item"
+                                                      >
+                                                        <span
+                                                          class="view-entity-name"
+                                                          title=${eid}
+                                                        >
+                                                          ${this._lookupDeviceOrEntityName(eid)}
+                                                        </span>
+                                                        <div
+                                                          class="override-selector"
+                                                        >
+                                                          <select
+                                                            .value=${overrideLevel || "inherited"}
+                                                            @change=${this._handleSetEntityOverrideChange(eid)}
+                                                            .disabled=${this._submitting}
+                                                          >
+                                                            <option
+                                                              value="inherited"
+                                                            >
+                                                              Inherited
+                                                              (${vEffect})
+                                                            </option>
+                                                            <option
+                                                              value="none"
+                                                            >
+                                                              Explicit deny
+                                                            </option>
+                                                            <option
+                                                              value="read"
+                                                            >
+                                                              Explicit read
+                                                            </option>
+                                                            <option
+                                                              value="control"
+                                                            >
+                                                              Explicit control
+                                                            </option>
+                                                          </select>
+                                                        </div>
+                                                      </div>
+                                                    `;
+                                                  })}
                                                 </div>
-                                              `;
-                                            })}
-                                          </div>
-                                        `
-                                      : nothing}
-                                  </div>
-                                `
-                              : nothing}
-                          </div>
-                        `;
-                      })}
+                                              `
+                                            : nothing
+                                        }
+                                      </div>
+                                    `
+                                  : nothing
+                              }
+                            </div>
+                          `;
+                        })}
+                      </div>
                     </div>
-                  </div>
-                `;
-              })}
-            </div>
-          `}
+                  `;
+                })}
+              </div>
+            `
+      }
     `;
   }
 
@@ -2539,11 +2993,7 @@ export class HaDomoluxFamilyManager extends LitElement {
           <div class="form-group">
             <select
               .value=${this._userPermissionSet?.default_access_level || "none"}
-              @change=${(e: Event) =>
-                this._handleSetDefaultAccessLevel(
-                  (e.target as HTMLSelectElement)
-                    .value as "none" | "read" | "control"
-                )}
+              @change=${this._handleSetDefaultAccessLevelChange}
             >
               <option value="none">None / لا شيء</option>
               <option value="read">Read / قراءة</option>
@@ -2560,11 +3010,7 @@ export class HaDomoluxFamilyManager extends LitElement {
           <div class="form-row">
             <select
               .value=${this._newRuleTargetType}
-              @change=${(e: Event) => {
-                this._newRuleTargetType = (
-                  e.target as HTMLSelectElement
-                ).value as "entity" | "device" | "area";
-              }}
+              @change=${this._handleSetNewRuleTargetType}
             >
               <option value="entity">Entity / كيان</option>
               <option value="device">Device / جهاز</option>
@@ -2574,19 +3020,11 @@ export class HaDomoluxFamilyManager extends LitElement {
               type="text"
               placeholder="Target ID / المعرف"
               .value=${this._newRuleTargetId}
-              @input=${(e: Event) => {
-                this._newRuleTargetId = (
-                  e.target as HTMLInputElement
-                ).value;
-              }}
+              @input=${this._handleSetNewRuleTargetId}
             />
             <select
               .value=${this._newRuleAccessLevel}
-              @change=${(e: Event) => {
-                this._newRuleAccessLevel = (
-                  e.target as HTMLSelectElement
-                ).value as "none" | "read" | "control";
-              }}
+              @change=${this._handleSetNewRuleAccessLevel}
             >
               <option value="none">None / لا شيء</option>
               <option value="read">Read / قراءة</option>
@@ -2599,34 +3037,39 @@ export class HaDomoluxFamilyManager extends LitElement {
               Add / إضافة
             </ha-button>
           </div>
-          ${this._userPermissionSet &&
-          Object.keys(this._userPermissionSet.entity_rules || {}).length === 0
-            ? html`<p class="empty-state-text"
-                >No entity rules / لا توجد قواعد</p
-              >`
-            : nothing}
+          ${
+            this._userPermissionSet &&
+            Object.keys(this._userPermissionSet.entity_rules || {}).length === 0
+              ? html`<p class="empty-state-text">
+                  No entity rules / لا توجد قواعد
+                </p>`
+              : nothing
+          }
           <div class="rules-list">
-            ${this._userPermissionSet
-              ? Object.values(this._userPermissionSet.entity_rules || {}).map(
-                  (rule) => html`
-                    <div class="rule-row">
-                      <span>
-                        <strong>${rule.target_type}</strong>/${rule.target_id} →
-                        ${rule.access_level}
-                      </span>
-                      <ha-button
-                        size="s"
-                        class="destructive"
-                        @click=${() =>
-                          this._handleRemoveEntityRule(rule.rule_id)}
-                        .disabled=${this._submitting}
-                      >
-                        Remove / حذف
-                      </ha-button>
-                    </div>
-                  `
-                )
-              : nothing}
+            ${
+              this._userPermissionSet
+                ? Object.values(this._userPermissionSet.entity_rules || {}).map(
+                    (rule) => html`
+                      <div class="rule-row">
+                        <span>
+                          <strong>${rule.target_type}</strong>/${rule.target_id}
+                          → ${rule.access_level}
+                        </span>
+                        <ha-button
+                          size="s"
+                          class="destructive"
+                          data-action="remove-entity-rule"
+                          data-rule-id=${rule.rule_id}
+                          .disabled=${this._submitting}
+                          @click=${this._handleRuleAction}
+                        >
+                          Remove / حذف
+                        </ha-button>
+                      </div>
+                    `
+                  )
+                : nothing
+            }
           </div>
         </div>
       </ha-card>
@@ -2640,17 +3083,11 @@ export class HaDomoluxFamilyManager extends LitElement {
               type="text"
               placeholder="View path / المسار"
               .value=${this._newViewPath}
-              @input=${(e: Event) => {
-                this._newViewPath = (e.target as HTMLInputElement).value;
-              }}
+              @input=${this._handleSetNewViewPath}
             />
             <select
               .value=${this._newViewEffect}
-              @change=${(e: Event) => {
-                this._newViewEffect = (
-                  e.target as HTMLSelectElement
-                ).value as "allow" | "deny";
-              }}
+              @change=${this._handleSetNewViewEffect}
             >
               <option value="allow">Allow / سماح</option>
               <option value="deny">Deny / منع</option>
@@ -2663,27 +3100,30 @@ export class HaDomoluxFamilyManager extends LitElement {
             </ha-button>
           </div>
           <div class="rules-list">
-            ${this._userPermissionSet
-              ? Object.values(this._userPermissionSet.view_rules || {}).map(
-                  (rule) => html`
-                    <div class="rule-row">
-                      <span>
-                        <strong>${rule.view_path}</strong>
-                        → ${rule.effect}
-                      </span>
-                      <ha-button
-                        size="s"
-                        class="destructive"
-                        @click=${() =>
-                          this._handleRemoveViewRule(rule.view_path)}
-                        .disabled=${this._submitting}
-                      >
-                        Remove / حذف
-                      </ha-button>
-                    </div>
-                  `
-                )
-              : nothing}
+            ${
+              this._userPermissionSet
+                ? Object.values(this._userPermissionSet.view_rules || {}).map(
+                    (rule) => html`
+                      <div class="rule-row">
+                        <span>
+                          <strong>${rule.view_path}</strong>
+                          → ${rule.effect}
+                        </span>
+                        <ha-button
+                          size="s"
+                          class="destructive"
+                          data-action="remove-view-rule"
+                          data-view-path=${rule.view_path}
+                          .disabled=${this._submitting}
+                          @click=${this._handleRuleAction}
+                        >
+                          Remove / حذف
+                        </ha-button>
+                      </div>
+                    `
+                  )
+                : nothing
+            }
           </div>
         </div>
       </ha-card>
@@ -2695,11 +3135,7 @@ export class HaDomoluxFamilyManager extends LitElement {
           <div class="form-row">
             <select
               .value=${this._evalTargetType}
-              @change=${(e: Event) => {
-                this._evalTargetType = (
-                  e.target as HTMLSelectElement
-                ).value as "entity" | "device" | "area" | "view";
-              }}
+              @change=${this._handleEvalTargetTypeChange}
             >
               <option value="entity">Entity</option>
               <option value="device">Device</option>
@@ -2710,9 +3146,7 @@ export class HaDomoluxFamilyManager extends LitElement {
               type="text"
               placeholder="Target ID / View path"
               .value=${this._evalTargetId}
-              @input=${(e: Event) => {
-                this._evalTargetId = (e.target as HTMLInputElement).value;
-              }}
+              @input=${this._handleEvalTargetIdInput}
             />
             <ha-button
               @click=${this._handleEvaluatePermission}
@@ -2721,26 +3155,31 @@ export class HaDomoluxFamilyManager extends LitElement {
               Evaluate / قيّم
             </ha-button>
           </div>
-          ${this._evalResult
-            ? html`
-                <div class="eval-result">
-                  <p>
-                    Result / النتيجة:
-                    <strong
-                      >${this._evalResult.effect ||
-                      this._evalResult.access_level ||
-                      "N/A"}</strong
-                    >
-                    ${this._evalResult.matching_rule_type
-                      ? html` (matched:
-                          ${this._evalResult.matching_rule_type}
-                          / rule:
-                          ${this._evalResult.matching_rule_id})`
-                      : nothing}
-                  </p>
-                </div>
-              `
-            : nothing}
+          ${
+            this._evalResult
+              ? html`
+                  <div class="eval-result">
+                    <p>
+                      Result / النتيجة:
+                      <strong
+                        >${
+                          this._evalResult.effect ||
+                          this._evalResult.access_level ||
+                          "N/A"
+                        }</strong
+                      >
+                      ${
+                        this._evalResult.matching_rule_type
+                          ? html` (matched:
+                            ${this._evalResult.matching_rule_type} / rule:
+                            ${this._evalResult.matching_rule_id})`
+                          : nothing
+                      }
+                    </p>
+                  </div>
+                `
+              : nothing
+          }
         </div>
       </ha-card>
     `;
@@ -2973,7 +3412,9 @@ export class HaDomoluxFamilyManager extends LitElement {
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.15s, color 0.15s;
+      transition:
+        background-color 0.15s,
+        color 0.15s;
     }
 
     .icon-button:hover {
@@ -3489,7 +3930,9 @@ export class HaDomoluxFamilyManager extends LitElement {
       font-weight: 500;
       cursor: pointer;
       color: var(--primary-text-color);
-      transition: background-color 0.15s, color 0.15s;
+      transition:
+        background-color 0.15s,
+        color 0.15s;
       user-select: none;
     }
 
@@ -3614,7 +4057,10 @@ export class HaDomoluxFamilyManager extends LitElement {
       font-size: 0.82rem;
       font-weight: 500;
       cursor: pointer;
-      transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+      transition:
+        background-color 0.15s,
+        border-color 0.15s,
+        color 0.15s;
     }
 
     .dash-chip:hover {
@@ -3654,7 +4100,9 @@ export class HaDomoluxFamilyManager extends LitElement {
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
     }
 
     .dashboard-block.expanded {
@@ -3986,6 +4434,26 @@ export class HaDomoluxFamilyManager extends LitElement {
       .view-card-header .segmented-control .seg-btn {
         flex: 1;
         min-height: 44px;
+      }
+    }
+
+    /* Accessibility and low-resource client profile: preserve layout and
+       functionality while removing GPU-expensive blur/motion effects. */
+    @media (prefers-reduced-transparency: reduce) {
+      .dialog-backdrop {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
       }
     }
   `;

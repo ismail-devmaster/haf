@@ -241,4 +241,97 @@ describe("Domolux View Data Client", () => {
     });
     expect(_getCacheSize()).toBe(0);
   });
+
+  // --- cache reuse / invalidation / scoping ---
+
+  it("serves repeated allowed view reads from cache until forced or invalidated", async () => {
+    const hass = createMockHass({ wsResponse: MOCK_VIEW });
+    const first = await getView(hass, { view_path: "living-room" });
+    const second = await getView(hass, { view_id: MOCK_VIEW.view_id });
+    expect(second).toBe(first);
+    expect(hass.callWS).toHaveBeenCalledTimes(1);
+
+    await getView(hass, {
+      view_path: "living-room",
+      forceRefresh: true,
+    });
+    expect(hass.callWS).toHaveBeenCalledTimes(2);
+    expect(_getCacheSize()).toBe(1);
+  });
+
+  it("scopes cached views per authenticated user", async () => {
+    const hassA = createMockHass({ wsResponse: MOCK_VIEW });
+    const hassB = createMockHass({
+      user: { id: "22222222-2222-4222-8222-222222222222" },
+      wsResponse: MOCK_VIEW,
+    });
+
+    await getView(hassA, { view_id: MOCK_VIEW.view_id });
+    await getView(hassB, { view_id: MOCK_VIEW.view_id });
+
+    expect(hassA.callWS).toHaveBeenCalledTimes(1);
+    expect(hassB.callWS).toHaveBeenCalledTimes(1);
+    expect(_getCacheSize()).toBe(2);
+  });
+
+  it("invalidates cached view on real-time update event and unsubscribes once", async () => {
+    let eventHandler: ((event: any) => void) | undefined;
+    const unsubSpy = vi.fn();
+    const hass = createMockHass({ wsResponse: MOCK_VIEW });
+    (hass.connection as any).subscribeEvents = vi.fn(
+      (handler: (event: any) => void) => {
+        eventHandler = handler;
+        return unsubSpy;
+      }
+    );
+
+    await getView(hass, { view_path: "living-room" });
+    const events: any[] = [];
+    const unsub = subscribeViewUpdates(hass, {
+      view_id: MOCK_VIEW.view_id,
+      onEvent: (event) => events.push(event),
+    });
+
+    eventHandler?.({
+      data: {
+        action: "updated",
+        view_id: MOCK_VIEW.view_id,
+        view_path: MOCK_VIEW.view_path,
+      },
+    });
+
+    expect(events).toHaveLength(1);
+    expect(_getCacheSize()).toBe(0);
+
+    await getView(hass, { view_path: "living-room" });
+    expect(hass.callWS).toHaveBeenCalledTimes(2);
+
+    unsub();
+    unsub();
+    expect(unsubSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases a subscription that resolves after unsubscribe was called", async () => {
+    let resolveSubscribe: ((unsub: () => void) => void) | undefined;
+    const lateUnsub = vi.fn();
+    const hass = createMockHass();
+    (hass.connection as any).subscribeEvents = vi.fn(
+      () =>
+        new Promise<() => void>((resolve) => {
+          resolveSubscribe = resolve;
+        })
+    );
+
+    const unsub = subscribeViewUpdates(hass, { onEvent: vi.fn() });
+    unsub();
+    resolveSubscribe?.(lateUnsub);
+
+    await vi.waitFor(() => {
+      expect(lateUnsub).toHaveBeenCalledTimes(1);
+    });
+
+    // Calling unsub again after late resolution must not double-call.
+    unsub();
+    expect(lateUnsub).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1,0 +1,37 @@
+# Home Assistant Container deployment for low-resource legacy x86-64 hosts.
+# Review paths, timezone and device access before running on the target.
+# Official reference: https://www.home-assistant.io/installation/linux/
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+      # Uncomment only when needed (for example Bluetooth over host D-Bus):
+      # - /run/dbus:/run/dbus:ro
+    restart: unless-stopped
+    # Allow Home Assistant time to flush SQLite and shut down cleanly.
+    stop_grace_period: 60s
+    # The official example uses privileged: true. Keep false for least
+    # privilege unless a specific integration requires hardware access, and
+    # prefer explicit devices: entries below when possible.
+    privileged: false
+    network_mode: host
+    environment:
+      TZ: ${TZ:-UTC}
+      # Leave jemalloc enabled (default in the image). Set this only if logs
+      # show "<jemalloc>: Unsupported system page size".
+      # DISABLE_JEMALLOC: "true"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Optional hardware device mappings (uncomment and adjust as needed):
+    # devices:
+    #   - /dev/ttyUSB0:/dev/ttyUSB0
+    # Optional memory guard for 1 GB hosts, enable only after measuring OOM
+    # behavior. Example (commented to avoid surprise OOM kills):
+    # mem_limit: 640m
+    # memswap_limit: 1280m

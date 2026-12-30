@@ -1,0 +1,60 @@
+{
+  "environment": {
+    "python": "3.14.7",
+    "platform": "Linux-6.19.14+kali-amd64-x86_64-with-glibc2.43",
+    "workload": {
+      "views": 20,
+      "cards_per_view": 3,
+      "entities_per_card": 6,
+      "requested_view_bindings": 18
+    },
+    "note": "Synthetic dev-host workload using repository HA stubs; not target hardware."
+  },
+  "cases": {
+    "ws_view_get_redaction": {
+      "iterations": 25,
+      "rounds": 5,
+      "median_ms": 8.248,
+      "min_ms": 5.868,
+      "max_ms": 11.049,
+      "per_iteration_ms": 0.3299,
+      "checksum": 150
+    },
+    "ws_view_list": {
+      "iterations": 25,
+      "rounds": 5,
+      "median_ms": 6.598,
+      "min_ms": 5.986,
+      "max_ms": 11.881,
+      "per_iteration_ms": 0.2639,
+      "checksum": 500
+    },
+    "evaluate_entity_access": {
+      "iterations": 1000,
+      "rounds": 5,
+      "median_ms": 21.572,
+      "min_ms": 21.215,
+      "max_ms": 23.914,
+      "per_iteration_ms": 0.0216,
+      "checksum": 1000
+    },
+    "evaluate_view_access": {
+      "iterations": 1000,
+      "rounds": 5,
+      "median_ms": 9.348,
+      "min_ms": 8.709,
+      "max_ms": 10.79,
+      "per_iteration_ms": 0.0093,
+      "checksum": 1000
+    }
+  },
+  "correctness": {
+    "living_room_card_entities_returned": 18,
+    "views_listed": 20,
+    "store_revisions": {
+      "profile": 0,
+      "registry": 0,
+      "catalog": 0
+    }
+  }
+}

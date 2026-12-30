@@ -1,0 +1,111 @@
+# Hardware discovery report (read-only)
+
+generated_at_utc: 2026-12-24T10:27:17Z
+hostname: kali
+script_user: ismabeast
+is_root: no
+
+## OS and kernel
+uname: Linux kali 6.19.14+kali-amd64 #1 SMP PREEMPT_DYNAMIC Kali 6.19.14-1+kali1 (2026-05-05) x86_64 GNU/Linux
+os_pretty_name: Kali GNU/Linux Rolling
+os_id: kali
+os_version: 2026.2
+virtualization: none
+
+## Firmware / boot mode
+uefi_boot: no (/sys/firmware/efi absent -> legacy BIOS/CSM boot)
+secure_boot: n/a under legacy boot
+bios_vendor: Dell Inc.
+bios_version: 01.00.01
+bios_date: 08/03/2016
+sys_vendor: Dell Inc.
+product_name: Vostro 15-3568
+product_version: 
+
+## CPU
+  Architecture:                            x86_64
+  CPU op-mode(s):                          32-bit, 64-bit
+  Address sizes:                           39 bits physical, 48 bits virtual
+  Byte Order:                              Little Endian
+  Vendor ID:                               GenuineIntel
+  Model name:                              Intel(R) Core(TM) i3-6100U CPU @ 2.30GHz
+  CPU family:                              6
+  Model:                                   78
+  Thread(s) per core:                      2
+  Core(s) per socket:                      2
+  Socket(s):                               1
+  Stepping:                                3
+  Microcode version:                       0xf0
+  CPU max MHz:                             2300.0000
+  CPU min MHz:                             400.0000
+  BogoMIPS:                                4599.93
+  Virtualization:                          VT-x
+  L1d cache:                               64 KiB (2 instances)
+  L1i cache:                               64 KiB (2 instances)
+  L2 cache:                                512 KiB (2 instances)
+  L3 cache:                                3 MiB (1 instance)
+cpu_model: Intel(R) Core(TM) i3-6100U CPU @ 2.30GHz
+cpu_logical_count: 4
+cpu_flags: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid mpx rdseed adx smap clflushopt intel_pt xsaveopt xsavec xgetbv1 xsaves dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp vnmi md_clear flush_l1d arch_capabilities
+cpu_flag_checks:
+  lm: present
+  sse2: present
+  ssse3: present
+  sse4_1: present
+  sse4_2: present
+  avx: present
+  avx2: present
+  popcnt: present
+  cx16: present
+  vmx: present
+
+## Memory and swap
+memory_mb:
+                 total        used        free      shared  buff/cache   available
+  Mem:            7731        4626         923         678        3171        3104
+  Swap:           7975         924        7051
+  MemTotal:        7917012 kB
+  MemAvailable:    3179340 kB
+  SwapTotal:       8167420 kB
+  SwapFree:        7220332 kB
+  HugePages_Total:       0
+swaps:
+  Filename				Type		Size		Used		Priority
+  /dev/sda5                               partition	8167420		947088		-1
+
+## Storage
+block_devices:
+  NAME   TYPE         SIZE LOG-SEC PHY-SEC ROTA MODEL
+  sda    disk 240057409536     512     512    0 KINGSTON SA400S37240G
+  ├─sda1 part 231691255808     512     512    0 
+  ├─sda2 part         1024     512     512    0 
+  └─sda5 part   8363442176     512     512    0 
+  sr0    rom    1073741312     512     512    0 PLDS DVD+/-RW DU-8A5LH
+root_filesystem:
+  Filesystem        1B-blocks         Used   Available Use% Mounted on
+  /dev/sda1      226916950016 181860622336 33454989312  85% /
+smart_status: skipped (read-only script; SMART needs root/smartctl and must be run explicitly if desired)
+smartctl_note: not run (root=no, smartctl=missing)
+
+## Network and graphics adapters
+pci_adapters:
+  00:02.0 VGA compatible controller [0300]: Intel Corporation Skylake-U GT2 [HD Graphics 520] [8086:1916] (rev 07)
+  01:00.0 Network controller [0280]: Qualcomm Atheros QCA9377 802.11ac Wireless Network Adapter [168c:0042] (rev 31)
+  02:00.0 Ethernet controller [0200]: Realtek Semiconductor Co., Ltd. RTL8111/8168/8211/8411 PCI Express Gigabit Ethernet Controller [10ec:8168] (rev 0c)
+network_links:
+  lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+  eth0             DOWN           98:40:bb:02:06:3e <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+  wlan0            UP             94:53:30:79:e3:d7 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+  tailscale0       UNKNOWN        <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> 
+  br-38b2432c391a  DOWN           4e:8c:2d:96:9b:b9 <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+  docker0          DOWN           fa:a4:8e:48:4f:cb <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+  br-6c7139090342  DOWN           5a:ff:f8:48:53:bd <NO-CARRIER,BROADCAST,MULTICAST,UP> 
+
+## Runtime tooling present (informational)
+docker: Docker version 28.5.2+dfsg4, build 9cc6dea35e9a963f281434761c656fba4ac43aed
+podman: absent
+python3: Python 3.14.7
+node: v22.23.2
+sudo: present
+smartctl: absent
+dmidecode: present

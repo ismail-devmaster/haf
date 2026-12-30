@@ -82,25 +82,61 @@ function isDomoluxViewError(value: unknown): value is DomoluxViewError {
 // In-memory cache (denied views are never cached)
 // ---------------------------------------------------------------------
 
-const viewCache = new Map<string, DomoluxView>();
-const summaryCache = new Map<string, ViewSummary[]>();
+// Scoped by authenticated user id so switching accounts in one SPA session
+// can never return another user's cached view payload.
+const viewCache = new Map<string, Map<string, DomoluxView>>();
+
+function cacheScope(hass: HomeAssistant): string | null {
+  const userId = hass?.user?.id;
+  return typeof userId === "string" && userId.length > 0 ? userId : null;
+}
+
+function normalizeViewPath(viewPath: string): string {
+  return viewPath.trim().toLowerCase();
+}
+
+function getCachedView(
+  scope: string,
+  opts: { view_id?: string; view_path?: string }
+): DomoluxView | undefined {
+  const scoped = viewCache.get(scope);
+  if (!scoped) {
+    return undefined;
+  }
+  if (opts.view_id) {
+    return scoped.get(opts.view_id);
+  }
+  if (opts.view_path) {
+    const wanted = normalizeViewPath(opts.view_path);
+    for (const entry of scoped.values()) {
+      if (entry.view_path === wanted) {
+        return entry;
+      }
+    }
+  }
+  return undefined;
+}
 
 function invalidateViewCache(
   viewId: string | undefined,
   viewPath: string | undefined
 ): void {
-  if (viewId) {
-    viewCache.delete(viewId);
-  }
-  if (viewPath) {
-    for (const key of viewCache.keys()) {
-      const entry = viewCache.get(key);
-      if (entry && entry.view_path === viewPath) {
-        viewCache.delete(key);
+  const wantedPath = viewPath ? normalizeViewPath(viewPath) : undefined;
+  for (const [scope, scoped] of viewCache) {
+    if (viewId) {
+      scoped.delete(viewId);
+    }
+    if (wantedPath) {
+      for (const [key, entry] of scoped) {
+        if (entry.view_path === wantedPath) {
+          scoped.delete(key);
+        }
       }
     }
+    if (scoped.size === 0) {
+      viewCache.delete(scope);
+    }
   }
-  summaryCache.clear();
 }
 
 // ---------------------------------------------------------------------
@@ -157,17 +193,21 @@ function isValidView(v: unknown): v is DomoluxView {
  * List accessible Domolux Views for the authenticated user.
  * Never sends a target user_id — identity comes from hass.user.
  */
-export async function listViews(
-  hass: HomeAssistant
-): Promise<ViewSummary[]> {
+export async function listViews(hass: HomeAssistant): Promise<ViewSummary[]> {
   if (!hass?.connection || typeof hass.callWS !== "function") {
-    throw buildError("unauthorized", "No authenticated Home Assistant connection.");
+    throw buildError(
+      "unauthorized",
+      "No authenticated Home Assistant connection."
+    );
   }
   const result = (await hass.callWS({
     type: "domolux/view/list",
   })) as { views?: unknown } | null;
   if (!result || !Array.isArray(result.views)) {
-    throw buildError("malformed_response", "Backend returned malformed view list.");
+    throw buildError(
+      "malformed_response",
+      "Backend returned malformed view list."
+    );
   }
   const summaries: ViewSummary[] = [];
   for (const v of result.views) {
@@ -175,7 +215,6 @@ export async function listViews(
       summaries.push(v);
     }
   }
-  summaryCache.set("all", summaries);
   return summaries;
 }
 
@@ -185,16 +224,33 @@ export async function listViews(
  */
 export async function getView(
   hass: HomeAssistant,
-  opts: { view_id?: string; view_path?: string }
+  opts: { view_id?: string; view_path?: string; forceRefresh?: boolean }
 ): Promise<DomoluxView> {
   if (!hass?.connection || typeof hass.callWS !== "function") {
-    throw buildError("unauthorized", "No authenticated Home Assistant connection.");
+    throw buildError(
+      "unauthorized",
+      "No authenticated Home Assistant connection."
+    );
   }
   if (!opts.view_id && !opts.view_path) {
-    throw buildError("invalid_input", "Must specify exactly one of 'view_id' or 'view_path'.");
+    throw buildError(
+      "invalid_input",
+      "Must specify exactly one of 'view_id' or 'view_path'."
+    );
   }
   if (opts.view_id && opts.view_path) {
-    throw buildError("invalid_input", "Must specify exactly one of 'view_id' or 'view_path'.");
+    throw buildError(
+      "invalid_input",
+      "Must specify exactly one of 'view_id' or 'view_path'."
+    );
+  }
+
+  const scope = cacheScope(hass);
+  if (scope && !opts.forceRefresh) {
+    const cached = getCachedView(scope, opts);
+    if (cached) {
+      return cached;
+    }
   }
 
   const payload = {
@@ -205,7 +261,10 @@ export async function getView(
 
   const result = (await hass.callWS(payload)) as Record<string, unknown> | null;
   if (!result || typeof result !== "object") {
-    throw buildError("malformed_response", "Backend returned malformed view response.");
+    throw buildError(
+      "malformed_response",
+      "Backend returned malformed view response."
+    );
   }
 
   // Propagate structured backend errors
@@ -217,12 +276,30 @@ export async function getView(
 
   const viewObj = result.view ?? result;
   if (!isValidView(viewObj)) {
-    throw buildError("malformed_response", "Backend returned malformed view object.");
+    throw buildError(
+      "malformed_response",
+      "Backend returned malformed view object."
+    );
   }
   const view: DomoluxView = viewObj;
 
-  // Cache only allowed views
-  viewCache.set(view.view_id, view);
+  // Cache only allowed views, scoped to the current user.
+  if (scope) {
+    let scoped = viewCache.get(scope);
+    if (!scoped) {
+      scoped = new Map();
+      viewCache.set(scope, scoped);
+    }
+    // Keep path lookup unique within this user's cache.
+    if (view.view_path) {
+      for (const [key, entry] of scoped) {
+        if (key !== view.view_id && entry.view_path === view.view_path) {
+          scoped.delete(key);
+        }
+      }
+    }
+    scoped.set(view.view_id, view);
+  }
   return view;
 }
 
@@ -239,7 +316,10 @@ export function subscribeViewUpdates(
     onEvent: (event: DomoluxViewUpdatedEvent) => void;
   }
 ): () => void {
-  if (!hass?.connection || typeof hass.connection.subscribeEvents !== "function") {
+  if (
+    !hass?.connection ||
+    typeof hass.connection.subscribeEvents !== "function"
+  ) {
     throw buildError("unauthorized", "No active Home Assistant connection.");
   }
 
@@ -249,28 +329,51 @@ export function subscribeViewUpdates(
 
     // Filter by target view context when provided
     if (opts.view_id && data.view_id !== opts.view_id) return;
-    if (opts.view_path && data.view_path && data.view_path !== opts.view_path) return;
+    if (opts.view_path && data.view_path && data.view_path !== opts.view_path) {
+      return;
+    }
 
-    // Invalidate cache on mutation events
-    invalidateViewCache(data.view_id, opts.view_path);
+    // Invalidate cache on mutation events (by id and known paths)
+    invalidateViewCache(data.view_id, data.view_path);
+    if (opts.view_path && opts.view_path !== data.view_path) {
+      invalidateViewCache(undefined, opts.view_path);
+    }
 
     opts.onEvent(data);
   };
 
   let unsubFunc: (() => void) | undefined;
+  let unsubscribed = false;
   const res = hass.connection.subscribeEvents(handler, "domolux_view_updated");
   if (res && typeof (res as any).then === "function") {
-    (res as any).then((u: any) => {
-      unsubFunc = u;
-    });
+    (res as any)
+      .then((u: any) => {
+        if (unsubscribed) {
+          if (typeof u === "function") {
+            u();
+          }
+          return;
+        }
+        unsubFunc = u;
+      })
+      .catch(() => {
+        // Subscription setup failed; cleanup remains a no-op.
+      });
   } else if (typeof res === "function") {
     unsubFunc = res;
   }
 
-  // Return deterministic cleanup function
+  // Return deterministic cleanup function. Calling it before the async
+  // subscribe resolves must still release the subscription once it arrives.
   return () => {
+    if (unsubscribed) {
+      return;
+    }
+    unsubscribed = true;
     if (unsubFunc) {
-      unsubFunc();
+      const fn = unsubFunc;
+      unsubFunc = undefined;
+      fn();
     }
   };
 }
@@ -278,12 +381,15 @@ export function subscribeViewUpdates(
 /** Clear all in-memory cached views (useful on logout / disconnect). */
 export function clearViewCache(): void {
   viewCache.clear();
-  summaryCache.clear();
 }
 
 /** Expose cache size for tests */
 export function _getCacheSize(): number {
-  return viewCache.size;
+  let size = 0;
+  for (const scoped of viewCache.values()) {
+    size += scoped.size;
+  }
+  return size;
 }
 
 // ---------------------------------------------------------------------

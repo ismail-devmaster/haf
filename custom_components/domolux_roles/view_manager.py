@@ -191,6 +191,7 @@ class DomoluxViewManager:
             card = DomoluxCardConfig.from_dict(card_data)
             existing.cards.append(card)
             existing.updated_at = datetime.now(timezone.utc).isoformat()
+            self.view_store.touch()
 
             await self.view_store.async_save()
             return card
@@ -214,6 +215,7 @@ class DomoluxViewManager:
 
             if len(existing.cards) < original_len:
                 existing.updated_at = datetime.now(timezone.utc).isoformat()
+                self.view_store.touch()
                 await self.view_store.async_save()
                 return True
             return False

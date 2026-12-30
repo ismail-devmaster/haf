@@ -7,6 +7,7 @@ are preserved for backwards compatibility.
 
 import inspect
 import logging
+from dataclasses import dataclass
 from typing import Any, Optional
 
 from .const import (
@@ -30,12 +31,25 @@ _LOGGER = logging.getLogger(__name__)
 __all__ = ["DomoluxPermissionEvaluator", "EvaluationResult", "ViewEvaluationResult"]
 
 
+@dataclass(frozen=True)
+class EntityEvaluationContext:
+    """Per-request snapshot reused across many entity decisions."""
+
+    user_id: str
+    is_father: bool
+    is_admin: bool
+    grants: UserPermissionSet
+    view_entity_map: dict[str, set[str]]
+
+
 class DomoluxPermissionEvaluator:
     """Evaluates Domolux entity and view permissions (I/O adapter)."""
 
     def __init__(self, hass: Any, store: DomoluxRoleStore) -> None:
         self.hass = hass
         self.store = store
+        self._view_entity_map_cache: Optional[dict[str, set[str]]] = None
+        self._view_entity_map_cache_key: Optional[tuple] = None
 
     def _is_father(self, user_id: str) -> bool:
         father = self.store.get_father()
@@ -80,21 +94,66 @@ class DomoluxPermissionEvaluator:
             _LOGGER.debug("Error resolving HA registries for entity %s: %s", entity_id, err)
         return device_id, area_id
 
+    def invalidate_view_entity_map_cache(self) -> None:
+        """Drop the derived entity->view map cache."""
+        self._view_entity_map_cache = None
+        self._view_entity_map_cache_key = None
+
     def _get_view_entity_map(self) -> dict[str, set[str]]:
-        """Return view_path -> set of referenced entity IDs mapping."""
+        """Return view_path -> set of referenced entity IDs mapping.
+
+        Building this map requires serializing every card/binding of every
+        view. Callers may evaluate dozens of bindings for a single WebSocket
+        request, so the result is cached until the view store revision or the
+        cached dashboard mapping changes.
+        """
+        domain_data = getattr(self.hass, "data", {}).get("domolux_roles", {})
+        if not isinstance(domain_data, dict):
+            return {}
+
+        view_store = None
+        if "view_store" in domain_data:
+            view_store = domain_data["view_store"]
+        else:
+            for val in domain_data.values():
+                if isinstance(val, dict) and "view_store" in val:
+                    view_store = val["view_store"]
+                    break
+
+        cached_dashboard = domain_data.get("dashboard_view_entities")
+        dashboard_signature = None
+        if isinstance(cached_dashboard, dict):
+            dashboard_signature = (
+                id(cached_dashboard),
+                tuple(
+                    sorted(
+                        (
+                            str(path),
+                            id(ents),
+                            len(ents) if hasattr(ents, "__len__") else -1,
+                        )
+                        for path, ents in cached_dashboard.items()
+                    )
+                ),
+            )
+
+        store_revision = getattr(view_store, "revision", None) if view_store is not None else None
+        can_cache = view_store is None or isinstance(store_revision, int)
+        cache_key = (
+            id(view_store),
+            store_revision,
+            dashboard_signature,
+        )
+        if (
+            can_cache
+            and self._view_entity_map_cache is not None
+            and self._view_entity_map_cache_key == cache_key
+        ):
+            return self._view_entity_map_cache
+
         mapping: dict[str, set[str]] = {}
         try:
-            domain_data = getattr(self.hass, "data", {}).get("domolux_roles", {})
             # 1. From DomoluxViewStore if loaded
-            view_store = None
-            if isinstance(domain_data, dict):
-                if "view_store" in domain_data:
-                    view_store = domain_data["view_store"]
-                else:
-                    for val in domain_data.values():
-                        if isinstance(val, dict) and "view_store" in val:
-                            view_store = val["view_store"]
-                            break
             if view_store is not None:
                 for v in view_store.list_views():
                     entities = set()
@@ -108,35 +167,70 @@ class DomoluxPermissionEvaluator:
                         mapping[v.view_path.strip().lower()] = entities
 
             # 2. From cached dashboard view entities
-            if isinstance(domain_data, dict):
-                cached = domain_data.get("dashboard_view_entities")
-                if isinstance(cached, dict):
-                    for path, ents in cached.items():
-                        norm_p = str(path).strip().lower()
-                        if norm_p not in mapping:
-                            mapping[norm_p] = set(ents)
-                        else:
-                            mapping[norm_p].update(ents)
+            if isinstance(cached_dashboard, dict):
+                for path, ents in cached_dashboard.items():
+                    norm_p = str(path).strip().lower()
+                    if norm_p not in mapping:
+                        mapping[norm_p] = set(ents)
+                    else:
+                        mapping[norm_p].update(ents)
         except Exception as err:
             _LOGGER.debug("Error loading view entities for evaluator: %s", err)
+            return mapping
+
+        if can_cache:
+            self._view_entity_map_cache = mapping
+            self._view_entity_map_cache_key = cache_key
         return mapping
 
-    async def evaluate_entity_access(self, user_id, entity_id, required_level=ACCESS_LEVEL_READ):
-        is_father = self._is_father(user_id)
-        is_admin = await self._is_admin_or_owner(user_id)
-        grants = self.store.get_user_permissions(user_id)
+    async def build_entity_evaluation_context(
+        self, user_id: str
+    ) -> EntityEvaluationContext:
+        """Collect per-user I/O once for a batch of entity decisions."""
+        return EntityEvaluationContext(
+            user_id=user_id,
+            is_father=self._is_father(user_id),
+            is_admin=await self._is_admin_or_owner(user_id),
+            grants=self.store.get_user_permissions(user_id),
+            view_entity_map=self._get_view_entity_map(),
+        )
+
+    def evaluate_entity_access_with_context(
+        self,
+        context: EntityEvaluationContext,
+        entity_id: str,
+        required_level: str = ACCESS_LEVEL_READ,
+    ) -> EvaluationResult:
+        """Evaluate one entity using a pre-built request snapshot."""
         device_id, area_id = self._get_entity_device_and_area(entity_id)
         registry_snapshot = {entity_id: (device_id, area_id)}
-        view_entity_map = self._get_view_entity_map()
         return resolve_entity_access(
-            grants,
+            context.grants,
             registry_snapshot,
-            user_id,
+            context.user_id,
             entity_id,
             required_level,
-            is_father=is_father,
-            is_admin=is_admin,
-            view_entity_map=view_entity_map,
+            is_father=context.is_father,
+            is_admin=context.is_admin,
+            view_entity_map=context.view_entity_map,
+        )
+
+    async def evaluate_entities_access(
+        self,
+        user_id: str,
+        requirements: list[tuple[str, str]],
+    ) -> list[EvaluationResult]:
+        """Evaluate many (entity_id, required_level) pairs with one snapshot."""
+        context = await self.build_entity_evaluation_context(user_id)
+        return [
+            self.evaluate_entity_access_with_context(context, entity_id, required_level)
+            for entity_id, required_level in requirements
+        ]
+
+    async def evaluate_entity_access(self, user_id, entity_id, required_level=ACCESS_LEVEL_READ):
+        context = await self.build_entity_evaluation_context(user_id)
+        return self.evaluate_entity_access_with_context(
+            context, entity_id, required_level
         )
 
     async def evaluate_view_access(self, user_id, view_path):
